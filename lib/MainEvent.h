@@ -402,7 +402,7 @@ public :
    Bool_t          Muon_isGlobal[20];   //[nMuon]
    Bool_t          Muon_isPFcand[20];   //[nMuon]
    // Bool_t          Muon_isStandalone[20];   //[nMuon]
-   // Bool_t          Muon_isTracker[20];   //[nMuon]
+   Bool_t          Muon_isTracker[20];   //[nMuon]
    // UChar_t         Muon_jetNDauCharged[20];   //[nMuon]
    Bool_t          Muon_looseId[20];   //[nMuon]
    Bool_t          Muon_mediumId[20];   //[nMuon]
@@ -2250,7 +2250,7 @@ public :
    TBranch        *b_Muon_isGlobal;   //!
    TBranch        *b_Muon_isPFcand;   //!
    // TBranch        *b_Muon_isStandalone;   //!
-   // TBranch        *b_Muon_isTracker;   //!
+   TBranch        *b_Muon_isTracker;   //!
    // TBranch        *b_Muon_jetNDauCharged;   //!
    TBranch        *b_Muon_looseId;   //!
    TBranch        *b_Muon_mediumId;   //!
@@ -4299,8 +4299,8 @@ void MainEvent::Init(TTree *tree, TString nanoAODVersion)
    fChain->SetBranchAddress("Muon_isPFcand", Muon_isPFcand, &b_Muon_isPFcand);
    // fChain->SetBranchStatus("Muon_isStandalone", 1);
    // fChain->SetBranchAddress("Muon_isStandalone", Muon_isStandalone, &b_Muon_isStandalone);
-   // fChain->SetBranchStatus("Muon_isTracker", 1);
-   // fChain->SetBranchAddress("Muon_isTracker", Muon_isTracker, &b_Muon_isTracker);
+   fChain->SetBranchStatus("Muon_isTracker", 1);
+   fChain->SetBranchAddress("Muon_isTracker", Muon_isTracker, &b_Muon_isTracker);
    // fChain->SetBranchStatus("Muon_jetNDauCharged", 1);
    // fChain->SetBranchAddress("Muon_jetNDauCharged", Muon_jetNDauCharged, &b_Muon_jetNDauCharged);
    fChain->SetBranchStatus("Muon_looseId", 1);

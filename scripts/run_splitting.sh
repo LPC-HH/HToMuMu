@@ -12,7 +12,7 @@ set -euo pipefail
 #          Without this option, split signal, data, and combined bkg.
 #   -r     Use the re-categorization BDT.
 #   -d     Delete previous split tuples for the selected mode and exit.
-#   -v     BDT variant label (default: asimovFit_flatMassRes).
+#   -v     Select a BDT variant and append its label to the output paths.
 #
 # Examples:
 #   bash scripts/run_splitting.sh
@@ -25,6 +25,7 @@ set -euo pipefail
 RECAT_ARG=""
 REMOVE_PREVIOUS=false
 VARIANT="asimovFit_flatMassRes"
+VARIANT_ARGS=()
 BKGS_ONLY=false
 
 # -------------------------------------------------------
@@ -51,6 +52,7 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             VARIANT="$2"
+            VARIANT_ARGS=(-v "$VARIANT")
             shift 2
             ;;
         -h|--help)
@@ -69,8 +71,10 @@ done
 # Configuration
 # -------------------------------------------------------
 
-VARIANT_SUFFIX="${VARIANT//_/}"
-[ "$VARIANT" = "base" ] && VARIANT_SUFFIX=""
+VARIANT_SUFFIX=""
+if (( ${#VARIANT_ARGS[@]} > 0 )); then
+    VARIANT_SUFFIX="${VARIANT//_/}"
+fi
 
 SUFFIX="${RECAT_ARG:+reCat}${VARIANT_SUFFIX}"
 
@@ -156,7 +160,7 @@ if $BKGS_ONLY; then
             echo "---------------- Splitting ${sample} in ${channel} ----------------"
 
             python3 scripts/split_tuples.py \
-                "$sample" "$channel" $RECAT_ARG -v "$VARIANT"
+                "$sample" "$channel" $RECAT_ARG "${VARIANT_ARGS[@]}"
 
         done
 
@@ -171,7 +175,7 @@ else
         echo "---------------- Splitting ${sample} in ggH ----------------"
 
         python3 scripts/split_tuples.py \
-            "$sample" ggH $RECAT_ARG -v "$VARIANT"
+            "$sample" ggH $RECAT_ARG "${VARIANT_ARGS[@]}"
 
     done
 
@@ -182,7 +186,7 @@ else
         echo "---------------- Splitting ${sample} in VBF ----------------"
 
         python3 scripts/split_tuples.py \
-            "$sample" VBF $RECAT_ARG -v "$VARIANT"
+            "$sample" VBF $RECAT_ARG "${VARIANT_ARGS[@]}"
 
     done
 

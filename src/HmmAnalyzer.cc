@@ -491,26 +491,19 @@ void HmmAnalyzer::EventLoop() {
             }
             mu_pt_fsr[i] = mu_p4_fsr[i].Pt();
 
-            if (!ifSync){
-                if(mu_pt_fsr[i] > 10 &&
-                fabs(Muon_eta[i]) < 2.4 &&
-                Muon_isGlobal[i] &&
-                Muon_pfRelIso04_all[i] < 0.25 &&
-                Muon_looseId[i]) {
-                n_valid_muons++;
-                }
-            }
-            else if(ifSync && pt_raw > 20 && Muon_isGlobal[i] &&
+            if(ifSync && pt_raw > 20 && Muon_isGlobal[i] &&
                 Muon_mediumId[i] && Muon_pfRelIso04_all[i] < 0.25 &&
                 fabs(Muon_eta[i]) < 2.4){
                 n_valid_muons++;
             }
         }
 
-        if(n_valid_muons < 2){
+        if (ifSync && n_valid_muons < 2) {
             continue;
         }
 
+
+        const bool use_low_pt_tight_muons = (year == "2024" || year == "2025" || year == "2026");
         // Pair selection, ranking and mu1/mu2 ordering use the FSR-dressed pT
         float best_pair_pt_sum = -1.0;
         // TODO par and iso calculation with/without FSR
@@ -523,6 +516,11 @@ void HmmAnalyzer::EventLoop() {
                   Muon_pfRelIso04_all[muon_index_1] < 0.25))
                 continue;
 
+            if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_1] < 30. &&
+                !(Muon_tightId[muon_index_1] && Muon_pfRelIso04_all[muon_index_1] < 0.15))
+                continue;
+
+
             for (int muon_index_2 = muon_index_1 + 1;
                  muon_index_2 < nMuon;
                  muon_index_2++) {
@@ -533,6 +531,10 @@ void HmmAnalyzer::EventLoop() {
                       Muon_mediumId[muon_index_2] &&
                       fabs(Muon_eta[muon_index_2]) < 2.4 &&
                       Muon_pfRelIso04_all[muon_index_2] < 0.25))
+                    continue;
+
+                if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_2] < 30. &&
+                    !(Muon_tightId[muon_index_2] && Muon_pfRelIso04_all[muon_index_2] < 0.15))
                     continue;
 
                 if (!(mu_pt_fsr[muon_index_1] > muon_pt_cut.at(yearst) ||
@@ -564,8 +566,25 @@ void HmmAnalyzer::EventLoop() {
         }
         h_nTwoMuons->Fill(0.5);
 
-        //Ensure only 3 Muons
-        if(n_valid_muons > 2){
+        if (!ifSync){
+            int n_extra_muons = 0;
+            for (int i = 0; i < nMuon; i++) {
+                if (i == index_mu1 || i == index_mu2)
+                    continue;
+
+                if (mu_pt_fsr[i] > 10 &&
+                    fabs(Muon_eta[i]) < 2.4 &&
+                    (Muon_isGlobal[i] || Muon_isTracker[i]) &&
+                    Muon_mediumId[i] &&
+                    Muon_miniPFRelIso_all[i] < 0.4) {
+                    n_extra_muons++;
+                }
+            }
+            if (n_extra_muons > 0) {
+                continue;
+            }
+        }
+        else if(n_valid_muons > 2){
             continue;
         }
 
@@ -574,8 +593,8 @@ void HmmAnalyzer::EventLoop() {
 
         for (int i = 0; i < nElectron; i++) {
             if (!ifSync){
-                if((fabs(Electron_eta[i]) > 2.5 || Electron_pt[i] < 10.0 || fabs(Electron_dz[i]) > 1.0 
-                    || fabs(Electron_dxy[i]) > 0.5 || !Electron_mvaIso_WP90[i])) {
+                if (!(Electron_pt[i] > 10.0 && fabs(Electron_eta[i]) < 2.5 && 
+                    Electron_miniPFRelIso_all[i] < 0.4)) {
                     continue;
                 }
             }
@@ -624,7 +643,6 @@ void HmmAnalyzer::EventLoop() {
         bool trig_match_mu1 = false;
         bool trig_match_mu2 = false;
         for (int trigger_index = 0; trigger_index < nTrigObj; trigger_index++) {
-            //  float dR_TrigObj = 999.;
             const ULong64_t filter_bits = triggerObjectFilterBits(trigger_index);
             if (TrigObj_id[trigger_index] != 13 || !(filter_bits & 8))
                 continue;
@@ -633,26 +651,18 @@ void HmmAnalyzer::EventLoop() {
                 dR_TrigObj =
                     DeltaR(Muon_eta[index_mu1], Muon_phi[index_mu1],
                            TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (dR_TrigObj < 0.1 && Muon_tightId[index_mu1] &&
-                    Muon_pfRelIso04_all[index_mu1] < 0.15 &&
-                    mu_pt_corr[index_mu1] > muon_pt_cut.at(yearst)) {
-                    //trig_match = true;
+                if (dR_TrigObj < 0.1 && mu_pt_fsr[index_mu1] > muon_pt_cut.at(yearst)) {
                     t_index_trigm_mu = 1;
                     trig_match_mu1 = true;
-                    //break;
                 }
             }
             if (!trig_match_mu2){
                 dR_TrigObj =
                     DeltaR(Muon_eta[index_mu2], Muon_phi[index_mu2],
                            TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (mu_pt_corr[index_mu2] > muon_pt_cut.at(yearst) &&
-                    Muon_tightId[index_mu2] &&
-                    Muon_pfRelIso04_all[index_mu2] < 0.15 && dR_TrigObj < 0.1) {
-                    //trig_match = true;
+                if (mu_pt_fsr[index_mu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
                     t_index_trigm_mu = 2;
                     trig_match_mu2 = true;
-                    //break;
                 }
             }
         } // end of triger match, end of loop over trigger objects
@@ -738,41 +748,44 @@ void HmmAnalyzer::EventLoop() {
             }
 
             // Muon POG efficiencies/SFs are measured vs the bare muon pT
+            const bool use_tight_offline = !ifSync && use_low_pt_tight_muons &&
+                                           (i == index_mu1 || i == index_mu2) && mu_pt_fsr[i] < 30.;
+            const bool use_tight_trigger = use_tight_offline && this_muon_trig_matched;
             t_Mu_EffTRIG_DATA->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_DATA_up->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG_up",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_DATA_down->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG_down",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
 
             t_Mu_EffTRIG_MC->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_MC_up->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG_up",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_MC_down->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG_down",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
 
 
-            t_Mu_EffSF_ID->push_back(corrector.give_eff("Muon_eff_SF_ID", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ID_up->push_back(corrector.give_eff("Muon_eff_SF_ID_up", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ID_down->push_back(corrector.give_eff("Muon_eff_SF_ID_down", mu_pt_corr[i], Muon_eta[i]));
+            t_Mu_EffSF_ID->push_back(corrector.give_eff("Muon_eff_SF_ID", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ID_up->push_back(corrector.give_eff("Muon_eff_SF_ID_up", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ID_down->push_back(corrector.give_eff("Muon_eff_SF_ID_down", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
 
             
-            t_Mu_EffSF_ISO->push_back(corrector.give_eff("Muon_eff_SF_ISO", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ISO_up->push_back(corrector.give_eff("Muon_eff_SF_ISO_up", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ISO_down->push_back(corrector.give_eff("Muon_eff_SF_ISO_down", mu_pt_corr[i], Muon_eta[i]));
+            t_Mu_EffSF_ISO->push_back(corrector.give_eff("Muon_eff_SF_ISO", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ISO_up->push_back(corrector.give_eff("Muon_eff_SF_ISO_up", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ISO_down->push_back(corrector.give_eff("Muon_eff_SF_ISO_down", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
         }
 
 

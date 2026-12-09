@@ -24,6 +24,13 @@ from .labels import (
 )
 
 
+JET_BINS = {
+    "0jets": (lambda n: n == 0, r"$N_{\mathrm{jets}} = 0$"),
+    "1jet": (lambda n: n == 1, r"$N_{\mathrm{jets}} = 1$"),
+    "2plusjets": (lambda n: n >= 2, r"$N_{\mathrm{jets}} \geq 2$"),
+}
+
+
 def get_background_label_list(background_sources):
     labels_list = []
     for source in background_sources:
@@ -56,8 +63,14 @@ def _mass_window_cuts(variable, Z_study, veto_signal_region):
 
 def fill_histograms(groups):
     # Read each file and apply each distinct cut once per chunk.
-    for (path, cut, weight_mode, era_reweight), histograms in groups.items():
-        expressions = list(dict.fromkeys(variable for variable, _, _ in histograms))
+    for (path, cut, weight_mode, era_reweight), jet_histograms in groups.items():
+        expressions = [
+            variable
+            for histograms in jet_histograms.values()
+            for variable, _, _ in histograms
+        ]
+        if any(jet_bin is not None for jet_bin in jet_histograms):
+            expressions.append("n_jet")
         if weight_mode is not None:
             expressions.append("weight")
             if not weight_mode:
@@ -78,17 +91,22 @@ def fill_histograms(groups):
                     else branches["weight"] / branches["pileup_weight"]
                 )
 
-            for variable, bins, histogram in histograms:
-                values = {variable: branches[variable]}
-                if weights is not None:
-                    values["_histogram_weight"] = weights
-                clean_null_values(values, list(values), variables_type)
-                x = values[variable]
-                if "delta_phi" in variable:
-                    x = np.abs(x)
-                histogram += np.histogram(
-                    x, bins=bins, weights=values.get("_histogram_weight")
-                )[0]
+            for jet_bin, histograms in jet_histograms.items():
+                selection = slice(None)
+                if jet_bin is not None:
+                    selection = JET_BINS[jet_bin][0](branches["n_jet"])
+                selected_weights = weights[selection] if weights is not None else None
+                for variable, bins, histogram in histograms:
+                    values = {variable: branches[variable][selection]}
+                    if selected_weights is not None:
+                        values["_histogram_weight"] = selected_weights
+                    clean_null_values(values, list(values), variables_type)
+                    x = values[variable]
+                    if "delta_phi" in variable:
+                        x = np.abs(x)
+                    histogram += np.histogram(
+                        x, bins=bins, weights=values.get("_histogram_weight")
+                    )[0]
 
 
 def get_histograms_from_tuple(
@@ -107,6 +125,7 @@ def get_histograms_from_tuple(
     version="2.0.0",
     *,
     groups=None,
+    jet_bin=None,
 ):
 
     # Do NOT modify the original variables list
@@ -219,7 +238,9 @@ def get_histograms_from_tuple(
         )
 
         key = (tuple_path + file_name, cut, bool(use_puweight), era_reweight)
-        histogram_groups.setdefault(key, []).append((variable, bins, histogram))
+        histogram_groups.setdefault(key, {}).setdefault(jet_bin, []).append(
+            (variable, bins, histogram)
+        )
         histograms_list.append(histogram)
         bins_list.append(bins)
 
@@ -241,6 +262,7 @@ def get_data_histograms_from_tuple(
     version="2.0.0",
     *,
     groups=None,
+    jet_bin=None,
 ):
 
     variable = variables[0]
@@ -315,7 +337,9 @@ def get_data_histograms_from_tuple(
 
     histogram_groups = {} if groups is None else groups
     key = (tuple_path + file_name, cut, None, 1.0)
-    histogram_groups.setdefault(key, []).append((variable, bins, data_histogram))
+    histogram_groups.setdefault(key, {}).setdefault(jet_bin, []).append(
+        (variable, bins, data_histogram)
+    )
     if groups is None:
         fill_histograms(histogram_groups)
 
@@ -443,15 +467,19 @@ def read_plot_histograms(
     Z_study=False,
     jet_pT_study=False,
     version="2.0.0",
+    *,
+    jet_bin=None,
+    groups=None,
 ):
-    groups = {}
+    histogram_groups = {} if groups is None else groups
     histograms = {}
     options = dict(
         bdt_dir_suffix=bdt_dir_suffix,
         Z_study=Z_study,
         jet_pT_study=jet_pT_study,
         version=version,
-        groups=groups,
+        groups=histogram_groups,
+        jet_bin=jet_bin,
     )
     for variable in dict.fromkeys(variables):
         data = get_data_histograms_from_tuple(
@@ -476,7 +504,8 @@ def read_plot_histograms(
             )
         ]
         histograms[variable] = (data, *simulation)
-    fill_histograms(groups)
+    if groups is None:
+        fill_histograms(histogram_groups)
     return histograms
 
 
@@ -496,6 +525,7 @@ def draw_data_and_simul_and_ratio(
     category_boundaries=None,
     *,
     histograms=None,
+    jet_bin=None,
 ):
     plt.style.use(hep.style.CMS)
     tuple_version = f"tuples_v{version}"
@@ -522,6 +552,7 @@ def draw_data_and_simul_and_ratio(
             Z_study,
             jet_pT_study,
             version,
+            jet_bin=jet_bin,
         )[variable]
     (
         (data_histogram, data_bins),
@@ -586,6 +617,9 @@ def draw_data_and_simul_and_ratio(
     )
 
     info_text = production_channel + " category" if production_channel != "" else None
+    if jet_bin is not None:
+        jet_label = JET_BINS[jet_bin][1]
+        info_text = f"{info_text}\n{jet_label}" if info_text else jet_label
 
     if category_boundaries is not None:
         for boundary in category_boundaries:
@@ -594,7 +628,10 @@ def draw_data_and_simul_and_ratio(
                     ax.axvline(boundary, color="grey", linestyle="--", alpha=0.7)
 
     axs[0].set_ylabel(r"Events")
-    axs[0].set_ylim(0.1, 1000 * np.max(data_histogram))
+    y_max = np.max(data_histogram)
+    if jet_bin is not None:
+        y_max = max(1, y_max)
+    axs[0].set_ylim(0.1, 1000 * y_max)
     axs[0].set_xlim(data_bins[0], data_bins[-1])
     axs[0].set_yscale("log")
     legend = axs[0].legend(
@@ -666,6 +703,8 @@ def draw_data_and_simul_and_ratio(
                 + "/"
             )
 
+    if jet_bin is not None:
+        output_directory += f"{jet_bin}/"
     output_directory = get_output_directory(variable, output_directory, variables_type)
 
     save_figure(fig, output_directory, output_name + label + labelAdd)
@@ -716,4 +755,5 @@ def draw_data_and_simul_and_ratio(
             Z_study=Z_study,
             jet_pT_study=jet_pT_study,
             version=version,
+            jet_bin=jet_bin,
         )
