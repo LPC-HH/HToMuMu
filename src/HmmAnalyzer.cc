@@ -593,8 +593,12 @@ void HmmAnalyzer::EventLoop() {
 
         for (int i = 0; i < nElectron; i++) {
             if (!ifSync){
-                if (!(Electron_pt[i] > 10.0 && fabs(Electron_eta[i]) < 2.5 && 
-                    Electron_miniPFRelIso_all[i] < 0.4)) {
+                const float abs_eta_sc = fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+                if (!(Electron_pt[i] > 10.0 &&
+                      fabs(Electron_eta[i]) < 2.5 &&
+                      Electron_miniPFRelIso_all[i] < 0.4 &&
+                      Electron_mvaIso_WP80[i] &&
+                      (abs_eta_sc < 1.4442 || abs_eta_sc > 1.566))) {
                     continue;
                 }
             }

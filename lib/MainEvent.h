@@ -125,7 +125,7 @@ public :
    // Int_t           Electron_seediPhiOriY[8];   //[nElectron]
    // Int_t           Electron_vidNestedWPBitmap[8];   //[nElectron]
    // Int_t           Electron_vidNestedWPBitmapHEEP[8];   //[nElectron]
-   // Float_t         Electron_deltaEtaSC[8];   //[nElectron]
+   Float_t         Electron_deltaEtaSC[8];   //[nElectron]
    // Float_t         Electron_dr03EcalRecHitSumEt[8];   //[nElectron]
    // Float_t         Electron_dr03HcalDepth1TowerSumEt[8];   //[nElectron]
    // Float_t         Electron_dr03TkSumPt[8];   //[nElectron]
@@ -1972,7 +1972,7 @@ public :
    // TBranch        *b_Electron_seediPhiOriY;   //!
    // TBranch        *b_Electron_vidNestedWPBitmap;   //!
    // TBranch        *b_Electron_vidNestedWPBitmapHEEP;   //!
-   // TBranch        *b_Electron_deltaEtaSC;   //!
+   TBranch        *b_Electron_deltaEtaSC;   //!
    // TBranch        *b_Electron_dr03EcalRecHitSumEt;   //!
    // TBranch        *b_Electron_dr03HcalDepth1TowerSumEt;   //!
    // TBranch        *b_Electron_dr03TkSumPt;   //!
@@ -3901,8 +3901,8 @@ void MainEvent::Init(TTree *tree, TString nanoAODVersion)
    // fChain->SetBranchAddress("Electron_vidNestedWPBitmap", Electron_vidNestedWPBitmap, &b_Electron_vidNestedWPBitmap);
    // fChain->SetBranchStatus("Electron_vidNestedWPBitmapHEEP", 1);
    // fChain->SetBranchAddress("Electron_vidNestedWPBitmapHEEP", Electron_vidNestedWPBitmapHEEP, &b_Electron_vidNestedWPBitmapHEEP);
-   // fChain->SetBranchStatus("Electron_deltaEtaSC", 1);
-   // fChain->SetBranchAddress("Electron_deltaEtaSC", Electron_deltaEtaSC, &b_Electron_deltaEtaSC);
+   fChain->SetBranchStatus("Electron_deltaEtaSC", 1);
+   fChain->SetBranchAddress("Electron_deltaEtaSC", Electron_deltaEtaSC, &b_Electron_deltaEtaSC);
    // fChain->SetBranchStatus("Electron_dr03EcalRecHitSumEt", 1);
    // fChain->SetBranchAddress("Electron_dr03EcalRecHitSumEt", Electron_dr03EcalRecHitSumEt, &b_Electron_dr03EcalRecHitSumEt);
    // fChain->SetBranchStatus("Electron_dr03HcalDepth1TowerSumEt", 1);
