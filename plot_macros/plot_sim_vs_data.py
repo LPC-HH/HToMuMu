@@ -223,7 +223,6 @@ for era in eras:
         if jet_bin is not None:
             plot_variables = list(dict.fromkeys([*variables, bdt_mass_variable]))
         if jet_bin == "0jets":
-            continue
             plot_variables = [
                 variable for variable in plot_variables
                 if not variable.startswith(("leading_jet_", "subleading_jet_"))
