@@ -754,7 +754,7 @@ void HmmAnalyzer::EventLoop() {
             // Muon POG efficiencies/SFs are measured vs the bare muon pT
             const bool use_tight_offline = !ifSync && use_low_pt_tight_muons &&
                                            (i == index_mu1 || i == index_mu2) && mu_pt_fsr[i] < 30.;
-            const bool use_tight_trigger = use_tight_offline && this_muon_trig_matched;
+            const bool use_tight_trigger = use_tight_offline;
             t_Mu_EffTRIG_DATA->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG",
                 mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
