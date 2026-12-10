@@ -29,7 +29,9 @@ for opt in "$@"; do
 done
 
 if $DELETE_AFTER_COPY; then
-    WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/hadd_tuples_XXXXXX") || exit 1
+    SCRATCH_BASE="/uscmst1b_scratch/lpc1/3DayLifetime/$USER"
+    mkdir -p "$SCRATCH_BASE" || exit 1
+    WORK_DIR=$(mktemp -d "$SCRATCH_BASE/hadd_tuples_XXXXXX") || exit 1
 fi
 
 echo "=============================================="
@@ -52,6 +54,7 @@ merge()
     if hadd -f "${WORK_DIR}/${output}" "$@"; then
         MERGED_FILES+=("${WORK_DIR}/${output}")
     else
+        rm -f "${WORK_DIR}/${output}"   # don't leave a partial file behind
         FAILED_MERGES+=("$output")
     fi
 }
