@@ -537,8 +537,8 @@ void HmmAnalyzer::EventLoop() {
                     !(Muon_tightId[muon_index_2] && Muon_pfRelIso04_all[muon_index_2] < 0.15))
                     continue;
 
-                if (!(mu_pt_fsr[muon_index_1] > muon_pt_cut.at(yearst) ||
-                      mu_pt_fsr[muon_index_2] > muon_pt_cut.at(yearst)))
+                if (!(mu_pt_corr[muon_index_1] > muon_pt_cut.at(yearst) ||
+                      mu_pt_corr[muon_index_2] > muon_pt_cut.at(yearst)))
                     continue;
 
                 float pair_pt_sum =
@@ -655,7 +655,7 @@ void HmmAnalyzer::EventLoop() {
                 dR_TrigObj =
                     DeltaR(Muon_eta[index_mu1], Muon_phi[index_mu1],
                            TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (dR_TrigObj < 0.1 && mu_pt_fsr[index_mu1] > muon_pt_cut.at(yearst)) {
+                if (dR_TrigObj < 0.1 && mu_pt_corr[index_mu1] > muon_pt_cut.at(yearst)) {
                     t_index_trigm_mu = 1;
                     trig_match_mu1 = true;
                 }
@@ -664,7 +664,7 @@ void HmmAnalyzer::EventLoop() {
                 dR_TrigObj =
                     DeltaR(Muon_eta[index_mu2], Muon_phi[index_mu2],
                            TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (mu_pt_fsr[index_mu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
+                if (mu_pt_corr[index_mu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
                     t_index_trigm_mu = 2;
                     trig_match_mu2 = true;
                 }
