@@ -13,6 +13,17 @@ analyzer = "HmmAnalyzer"
 analysis = "HiggsMuMu"
 outputfile = analysis + "_" + v.ANALYZER_VERSION_NUMBER
 
+EOS_OUTPUT_AREA = "group"
+EOS_AREA_BASES = {
+    "group": "/store/group/lpchmumu/" + os.getenv("LOGNAME"),
+    "user": "/store/user/" + os.getenv("LOGNAME"),
+}
+if EOS_OUTPUT_AREA not in EOS_AREA_BASES:
+    print("EOS_OUTPUT_AREA must be one of: " + ", ".join(EOS_AREA_BASES))
+    sys.exit(1)
+EOS_BASE = EOS_AREA_BASES[EOS_OUTPUT_AREA]
+print("EOS output area: " + EOS_OUTPUT_AREA + " (" + EOS_BASE + ")")
+
 golden_json = {
     "2022": "Cert_Collisions2022_355100_362760_Golden.json",
     "2022EE": "Cert_Collisions2022_355100_362760_Golden.json",
@@ -330,14 +341,14 @@ for systematic in run_muon_sys:
 
         if muon_pt_syst == "nominal":
             EOS_SUBPATH = (
-                os.getenv("LOGNAME")
+                EOS_BASE
                 + "/analyzer_%s/" % (outputfile)
                 + type_info
                 + "/%s/" % (dataset_name)
             )
         else:
             EOS_SUBPATH = (
-                os.getenv("LOGNAME")
+                EOS_BASE
                 + "/analyzer_%s/" % (outputfile)
                 + type_info
                 + "/%s" % (dataset_name)
@@ -345,7 +356,7 @@ for systematic in run_muon_sys:
             )
 
         os.system(
-            "xrdfs root://cmseos.fnal.gov mkdir -p /store/group/lpchmumu/" + EOS_SUBPATH
+            "xrdfs root://cmseos.fnal.gov mkdir -p " + EOS_SUBPATH
         )
         args = (
             outputfile
@@ -388,6 +399,9 @@ for systematic in run_muon_sys:
         )
         # if year != "2025":
         transfer_files += Job_Data_DIR + "/leptonSF/" + year + "/muon_Z.json.gz, "
+        # DY Z pT reweighting inputs, copied to data/theory/ by the job script (lib/ZptReweight.h)
+        transfer_files += Job_Data_DIR + "/theory/qt_norm_reweight_ZR.json, "
+        transfer_files += Job_Data_DIR + "/theory/qt_norm_reweight_SB.json, "
         if isData == "T":
             transfer_files += Job_DIR + "/RazorCommon/bin/FWLiteGoodLumi, "
             transfer_files += (

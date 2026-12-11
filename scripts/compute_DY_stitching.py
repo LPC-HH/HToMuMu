@@ -70,9 +70,18 @@ if era_arg != "all" and era_arg not in ALL_ERAS:
 eras = ALL_ERAS if era_arg == "all" else [era_arg]
 
 user = os.getenv('LOGNAME')
+EOS_OUTPUT_AREA = "user"
+EOS_AREA_BASES = {
+    "group": "/eos/uscms/store/group/lpchmumu/" + user,
+    "user": "/eos/uscms/store/user/" + user,
+}
+if EOS_OUTPUT_AREA not in EOS_AREA_BASES:
+    print("EOS_OUTPUT_AREA must be one of: " + ", ".join(EOS_AREA_BASES))
+    sys.exit(1)
 # DY_STITCH_EOS_PATH overrides the analyzer output directory (e.g. for tests on a local copy)
-EOS_PATH = os.getenv("DY_STITCH_EOS_PATH", "/eos/uscms/store/group/lpchmumu/" + user + "/analyzer_HiggsMuMu_"
+EOS_PATH = os.getenv("DY_STITCH_EOS_PATH", EOS_AREA_BASES[EOS_OUTPUT_AREA] + "/analyzer_HiggsMuMu_"
                      + v.ANALYZER_VERSION_NUMBER + "/MC_background")
+print("EOS area: " + EOS_OUTPUT_AREA + " (" + EOS_PATH + ")")
 
 
 def read_cross_sections():

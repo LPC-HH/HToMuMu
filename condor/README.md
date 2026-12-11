@@ -4,6 +4,7 @@
 2. Add/remove/update dataset list in `create_analyzer_jobs_LPC.py` using the corresponding `.list` file as the key.
     - This also creates a json file to store the expected number of jobs as a check for later.
 3. Change analyzer version number in utils/version.py
+    - Also check that the EOS output area (group or user space) is set the same in all 4 places listed in [EOS output area](#eos-output-area-group-or-user-space).
 4. Make RazorCommon `cd ../RazorCommon` then `scramv1 b clean; scramv1 b` to have an up to date goodLumi check binary `FWLiteGoodLumi`
 5. Run `python3 create_analyzer_jobs_LPC.py`. This will create an analyzer directory with a subfolder for each dataset in the list.
     - To submit a single job, run `condor_submit task.jdl` inside the corresponding dataset directory. Note that the output of step 2 provides a one-line command to do this!
@@ -16,6 +17,16 @@
 9. Run the tuplizer with `python3 create_ctuples_jobs.py`
     - Similar to the analyzer job generator, this also creates a json file to store the expected number of jobs as a check for later.
 10. After the jobs have run, run `bash ctuple_job_checker.sh` in order to see if there were errors with any of the datasets. The problematic datasets are stored in an output text file.
+
+## EOS output area: group or user space
+The analyzer outputs, `SumGenWeight.root` and the tuples can be written either to the shared group space or to your
+personal space: to group or user
+| file | what it uses the area for |
+|---|---|
+| `condor/create_analyzer_jobs_LPC.py` | where the analyzer jobs write their outputs |
+| `scripts/ComputeWeights.py` | where it reads the analyzer outputs and writes `SumGenWeight.root` |
+| `scripts/compute_DY_stitching.py` | where it reads and updates `SumGenWeight.root` (stitching and Z pT norm) |
+| `condor/create_ctuples_jobs_LPC.py` | where it reads the analyzer outputs and `SumGenWeight.root`, and writes the tuples |
 
 ## How to run histos
 1. Run `python3 create_histo_jobs_LPC.py`. 

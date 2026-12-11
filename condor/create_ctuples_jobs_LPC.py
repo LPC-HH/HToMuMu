@@ -10,6 +10,17 @@ from listDatasets_Run3 import datasets_info
 
 import utils.version as v
 
+EOS_OUTPUT_AREA = "group"
+EOS_AREA_BASES = {
+    "group": "/store/group/lpchmumu/" + os.getenv("LOGNAME"),
+    "user": "/store/user/" + os.getenv("LOGNAME"),
+}
+if EOS_OUTPUT_AREA not in EOS_AREA_BASES:
+    print("EOS_OUTPUT_AREA must be one of: " + ", ".join(EOS_AREA_BASES))
+    sys.exit(1)
+EOS_BASE = EOS_AREA_BASES[EOS_OUTPUT_AREA]
+print("EOS area: " + EOS_OUTPUT_AREA + " (" + EOS_BASE + ")")
+
 # analyzer = "HmmAnalyzer"
 # analysis = "HiggsMuMu"
 # outputfile = analysis
@@ -177,8 +188,8 @@ list_datasets = datasets_info.keys()
 ]'''
 
 
-include_Z = "F"
-include_H = "T" 
+include_Z = "T"
+include_H = "T"
 jet_syst = "nominal"
 ifSync = "F"
 
@@ -263,8 +274,8 @@ for dataset_name in list_datasets:
     isData, max_runs_per_job, era, type_info, _ = datasets_info[dataset_name]
     channel = dataset_name.split("_Summer")[0]
 
-    user = os.getenv('LOGNAME')
-    EOS_BASE_DIR = "/store/group/lpchmumu/" + user + "/analyzer_HiggsMuMu_" + v.ANALYZER_VERSION_NUMBER + "/"
+    # Reads the analyzer outputs from, and writes the tuples to, EOS_BASE (EOS_OUTPUT_AREA at the top)
+    EOS_BASE_DIR = EOS_BASE + "/analyzer_HiggsMuMu_" + v.ANALYZER_VERSION_NUMBER + "/"
 
     list_file = dataset_name + ".list"
     if not os.path.exists(Inputfiles_DIR + list_file):

@@ -12,6 +12,17 @@ analyzer = "HmmAnalyzer"
 analysis = "HiggsMuMu"
 outputfile = analysis + "_" + v.ANALYZER_VERSION_NUMBER
 
+EOS_OUTPUT_AREA = "group"
+EOS_AREA_BASES = {
+    "group": "/store/group/lpchmumu/" + os.getenv("LOGNAME"),
+    "user": "/store/user/" + os.getenv("LOGNAME"),
+}
+if EOS_OUTPUT_AREA not in EOS_AREA_BASES:
+    print("EOS_OUTPUT_AREA must be one of: " + ", ".join(EOS_AREA_BASES))
+    sys.exit(1)
+EOS_BASE = EOS_AREA_BASES[EOS_OUTPUT_AREA]
+print("EOS output area: " + EOS_OUTPUT_AREA + " (" + EOS_BASE + ")")
+
 golden_json = {
         '2022':'Cert_Collisions2022_355100_362760_Golden.json',
         '2022EE':'Cert_Collisions2022_355100_362760_Golden.json',
@@ -54,37 +65,6 @@ skip_pattern = [
 list_datasets = datasets_info.keys()
 # # Use in case you want to run over a specific list of datasets!
 '''list_datasets = [
-    #'DY50to120_Summer22',
-    #"DY120to200_Summer22",
-    #"DYto2Mu-2Jets_105to160_VBFFilter_Summer22",
-    #"DYto2Mu-2Jets_105to160_Summer22",
-    #"DYto2L-2Jets_0J_Summer22",
-    #"DYto2L-2Jets_1J_Summer22",
-    #"DYto2L-2Jets_2J_Summer22",
-    #'DY50to120_Summer22EE',
-    #"DY120to200_Summer22EE",
-    #"DYto2Mu-2Jets_105to160_VBFFilter_Summer22EE",
-    #"DYto2Mu-2Jets_105to160_Summer22EE",
-    #"DYto2L-2Jets_0J_Summer22EE",
-    #"DYto2L-2Jets_1J_Summer22EE",
-    #"DYto2L-2Jets_2J_Summer22EE",
-    #'DY50to120_Summer23',
-    #"DY120to200_Summer23",
-    #"DYto2Mu-2Jets_105to160_VBFFilter_Summer23",
-    #"DYto2Mu-2Jets_105to160_Summer23",
-    #"DYto2L-2Jets_0J_Summer23",
-    #"DYto2L-2Jets_1J_Summer23",
-    #"DYto2L-2Jets_2J_Summer23",
-    #'DY50to120_Summer23BPix',
-    #"DY120to200_Summer23BPix",
-    #"DYto2Mu-2Jets_105to160_VBFFilter_Summer23BPix",
-    #"DYto2Mu-2Jets_105to160_Summer23BPix",
-    #"DYto2L-2Jets_0J_Summer23BPix",
-    #"DYto2L-2Jets_1J_Summer23BPix",
-    #"DYto2L-2Jets_2J_Summer23BPix",
-    # POWHEG DY is no longer used (all-aMC@NLO DY, lib/DYStitching.h); v2.6 tuples kept for comparison
-    #'DY50to120_Summer24',
-    #"DY120to200_Summer24",
     "DYto2Mu-2Jets_0J_Summer24",
     "DYto2Mu-2Jets_0J_Summer24_ext1",
     "DYto2Mu-2Jets_0J_Summer24_ext2",
@@ -94,59 +74,9 @@ list_datasets = datasets_info.keys()
     "DYto2Mu-2Jets_2J_Summer24",
     "DYto2Mu-2Jets_2J_Summer24_ext1",
     "DYto2Mu-2Jets_2J_Summer24_ext2",
-    "DYto2Mu-2Jets_105to160_VBFFilter_Summer24",
     "DYto2Mu-2Jets_105to160_Summer24",
     "DYto2Mu-2Jets_105to160_Summer24_ext1",
-    #"DY50to120_Summer25",
-    #"DY120to200_Summer25",
-    #"DYto2Mu-2Jets_105to160_VBFFilter_Summer25",
-    #"DYto2Mu-2Jets_105to160_Summer25",
-    #"DYto2Mu-2Jets_105to160_Summer25_ext1",
-    #"DYto2Mu-2Jets_0J_Summer25",
-    #"DYto2Mu-2Jets_0J_Summer25_ext1",
-    #"DYto2Mu-2Jets_0J_Summer25_ext2",
-    #"DYto2Mu-2Jets_1J_Summer25",
-    #"DYto2Mu-2Jets_1J_Summer25_ext1",
-    #"DYto2Mu-2Jets_1J_Summer25_ext2",
-    #"DYto2Mu-2Jets_2J_Summer25",
-    #"DYto2Mu-2Jets_2J_Summer25_ext1",
-    #"DYto2Mu-2Jets_2J_Summer25_ext2",
-    #"DY120to200_Summer24",
-    #"EWK_2L2J_Summer24",
-    #"Muon_2022E",
-    #"Muon0_2024H",
-    #"Muon1_2024H",
-    #"Muon0_2023C_v1",
-    #"Muon0_2024I_v2",
-    #"Muon0_2025B",
-    #"Muon0_2025G",
-    #"TTto2L2Nu_Summer23",
-    #"TTtoLNu2Q_Summer22_ext1",
-    #"TTtoLNu2Q_Summer22",
-    #"TTtoLNu2Q_Summer24",
-    #"TTto2L2Nu_Summer24",
-    #"VBF_Summer22",
-    #"WZZ_Summer23BPix",
-    #"VBF_Summer22",
-    #"VBF_Summer22EE",
-    #"VBF_Summer23",
-    #"VBF_Summer23BPix",
-    "VBF_Summer24_ext1",
-    "VBF_Summer24",
-    #"VBF_Summer25_ext1",
-    #"VBF_Summer25",
-    "ggH_Summer24",
-    "ggH_Summer24_ext1",
-    #"ggH_Summer25",
-    #"ggH_Summer25_ext1",
-    #"ggH_Summer22",
-    #"ggH_Summer22EE",
-    #"ggH_Summer23",
-    #"ggH_Summer23BPix",
-    #"WWtoLNu2Q_Summer22",
-    #"Muon_2022C",
-#    "Muon_2022D",
-#    "SingleMuon_2022C",
+    "DYto2Mu-2Jets_105to160_VBFFilter_Summer24",
     "Muon0_2024C",
     "Muon0_2024D",
     "Muon0_2024E",
@@ -165,6 +95,53 @@ list_datasets = datasets_info.keys()
     "Muon1_2024I_v2",
 ]'''
 
+
+# Test run (python3 create_analyzer_jobs_LPC.py --test_run): only TEST_DATASETS, and only every
+# TEST_FILE_STRIDE input file of each list. Files per job still come from listDatasets_Run3.py
+TEST_FILE_STRIDE = 20
+TEST_DATASETS = [
+    "DYto2Mu-2Jets_0J_Summer24",
+    #"DYto2Mu-2Jets_0J_Summer24_ext1",
+    #"DYto2Mu-2Jets_0J_Summer24_ext2",
+    "DYto2Mu-2Jets_1J_Summer24",
+    #"DYto2Mu-2Jets_1J_Summer24_ext1",
+    #"DYto2Mu-2Jets_1J_Summer24_ext2",
+    "DYto2Mu-2Jets_2J_Summer24",
+    #"DYto2Mu-2Jets_2J_Summer24_ext1",
+    #"DYto2Mu-2Jets_2J_Summer24_ext2",
+    "DYto2Mu-2Jets_105to160_Summer24",
+    #"DYto2Mu-2Jets_105to160_Summer24_ext1",
+    "DYto2Mu-2Jets_105to160_VBFFilter_Summer24",
+    "Muon0_2024C",
+    "Muon0_2024D",
+    "Muon0_2024E",
+    "Muon0_2024F",
+    "Muon0_2024G",
+    "Muon0_2024H",
+    "Muon0_2024I_v1",
+    "Muon0_2024I_v2",
+    "Muon1_2024C",
+    "Muon1_2024D",
+    "Muon1_2024E",
+    "Muon1_2024F",
+    "Muon1_2024G",
+    "Muon1_2024H",
+    "Muon1_2024I_v1",
+    "Muon1_2024I_v2",
+    "ggH_Summer24",
+    "VBF_Summer24",
+]
+
+test_run = "--test_run" in sys.argv[1:]
+file_stride = 1
+if test_run:
+    unknown = [name for name in TEST_DATASETS if name not in datasets_info]
+    if unknown:
+        print("TEST_DATASETS not in listDatasets_Run3.py: " + ", ".join(unknown))
+        sys.exit(1)
+    list_datasets = TEST_DATASETS
+    file_stride = TEST_FILE_STRIDE
+    print("TEST RUN: {} datasets, every {}th input file".format(len(list_datasets), file_stride))
 
 include_Z = "F"
 include_H = "T"
@@ -241,7 +218,8 @@ for dataset_name in list_datasets:
     n_runs_in_job = 0
     n_jobs = 1
     list_runs_in_job = open(Job_DIR + "input_list_%i.txt"%(n_jobs), "w")
-    for run in list_all_runs:
+    all_runs = [run for run in list_all_runs if run.strip()]
+    for run in all_runs[::file_stride]:
         # Close current list of runs and open the next one
         if n_runs_in_job >= max_runs_per_job:
             list_runs_in_job.close()
@@ -250,7 +228,7 @@ for dataset_name in list_datasets:
             list_runs_in_job = open(Job_DIR + "input_list_%i.txt"%(n_jobs), "w")
 
         # Save run path in list
-        list_runs_in_job.write(run)
+        list_runs_in_job.write(run.rstrip("\n") + "\n")
         n_runs_in_job += 1
     total_job_number += n_jobs
     list_runs_in_job.close()
@@ -322,12 +300,13 @@ for dataset_name in list_datasets:
     jobfile_JDL.write("Executable = ./run_job_LPC.sh" + "\n")
     
     if muon_pt_syst == "nominal":
-        EOS_SUBPATH = os.getenv('LOGNAME') + "/analyzer_%s/"%(outputfile) + type_info + "/%s/"%(dataset_name)
+        EOS_OUTPUT_DIR = EOS_BASE + "/analyzer_%s/"%(outputfile) + type_info + "/%s/"%(dataset_name)
     else:
-        EOS_SUBPATH = os.getenv('LOGNAME') + "/analyzer_%s/"%(outputfile) + type_info + "/%s"%(dataset_name) + "_%s/"%(muon_pt_syst) 
+        EOS_OUTPUT_DIR = EOS_BASE + "/analyzer_%s/"%(outputfile) + type_info + "/%s"%(dataset_name) + "_%s/"%(muon_pt_syst)
 
-    os.system("xrdfs root://cmseos.fnal.gov mkdir -p /store/group/lpchmumu/"+ EOS_SUBPATH)
-    args = outputfile + " $(I) " + isData + " " + year + " " + EOS_SUBPATH + " " + cmsswReleaseVersion + " "  + include_Z + " " + include_H + " " + muon_pt_syst + " " + ifSync
+    # Full /store/... path: template_run_job_LPC.sh writes the output there
+    os.system("xrdfs root://cmseos.fnal.gov mkdir -p " + EOS_OUTPUT_DIR)
+    args = outputfile + " $(I) " + isData + " " + year + " " + EOS_OUTPUT_DIR + " " + cmsswReleaseVersion + " "  + include_Z + " " + include_H + " " + muon_pt_syst + " " + ifSync
     jobfile_JDL.write("Arguments = " + args + "\n")
 
     jobfile_JDL.write("Log = log/jobR$(I).$(Cluster).$(Process).log" + "\n")
@@ -349,6 +328,9 @@ for dataset_name in list_datasets:
 
     transfer_files += Job_Data_DIR + "/leptonSF/" + year + "/muon_scalesmearing.json.gz, "
     transfer_files += Job_Data_DIR + "/leptonSF/" + year + "/muon_Z.json.gz, "
+    # DY Z pT reweighting inputs, copied to data/theory/ by the job script (lib/ZptReweight.h)
+    transfer_files += Job_Data_DIR + "/theory/qt_norm_reweight_ZR.json, "
+    transfer_files += Job_Data_DIR + "/theory/qt_norm_reweight_SB.json, "
     if(isData=="T"):
         transfer_files += Job_DIR + "/RazorCommon/bin/FWLiteGoodLumi, "
         transfer_files += Job_DIR + "/RazorCommon/data/Run3/" + golden_json[year] + ", "

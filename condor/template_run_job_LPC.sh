@@ -71,6 +71,9 @@ mkdir -p ${cmssw_version}/src/RazorCommon/bin/
 mkdir -p ${cmssw_version}/src/RazorCommon/python/
 cp muon_scalesmearing.json.gz ${DATA_FOLDER}/leptonSF/${year}/
 cp muon_Z.json.gz ${DATA_FOLDER}/leptonSF/${year}/
+# DY Z pT reweighting inputs (lib/ZptReweight.h)
+mkdir -p ${DATA_FOLDER}/theory/
+cp qt_norm_reweight_ZR.json qt_norm_reweight_SB.json ${DATA_FOLDER}/theory/
 
 cp FWLiteGoodLumi ${cmssw_version}/src/RazorCommon/bin/
 cp Cert* ${cmssw_version}/src/RazorCommon/data/
@@ -102,6 +105,7 @@ cp data/jetCorrections/JvmConfig.json ${DATA_FOLDER}/jetCorrections
 
 cp data/leptonSF/${year}/muon_scalesmearing.json.gz ${DATA_FOLDER}/leptonSF/${year}/
 cp data/leptonSF/${year}/muon_Z.json.gz ${DATA_FOLDER}/leptonSF/${year}/
+cp data/theory/qt_norm_reweight_*.json ${DATA_FOLDER}/theory/
 cp data/pileup/*.root ${DATA_FOLDER}/pileup/
 
 ###########################
@@ -253,11 +257,16 @@ fi
 ################################################################
 # Copy output file to /eos space -- define in submitter code
 ################################################################
+# output_Directory is the full /store/... path (group or user area, chosen by EOS_OUTPUT_AREA in the job creator)
+case "${output_Directory}" in
+    /store/*) ;;
+    *) echo "[ERROR] output directory must be a full /store/... path, got: ${output_Directory}" >&2; exit 1 ;;
+esac
 echo ${output_Directory}
-xrdfs root://cmseos.fnal.gov mkdir -p /store/group/lpchmumu/${output_Directory}
+xrdfs root://cmseos.fnal.gov mkdir -p ${output_Directory}
 
-xrdcp -f ${output_name}_${job_number}.root root://cmseos.fnal.gov//store/group/lpchmumu/${output_Directory}/${output_name}_${job_number}.root
-echo "Output file saved in root://cmseos.fnal.gov//store/group/lpchmumu/${output_Directory}/${output_name}_${job_number}.root"
+xrdcp -f ${output_name}_${job_number}.root root://cmseos.fnal.gov/${output_Directory}/${output_name}_${job_number}.root
+echo "Output file saved in root://cmseos.fnal.gov/${output_Directory}/${output_name}_${job_number}.root"
 rm ${output_name}_${job_number}.root
 
 rm inputs -rv
