@@ -233,6 +233,10 @@ datasets_info = {
             "/EWK-2Mu2J_M2Mu-105to160_M2J-120_TuneCP5_13p6TeV_madgraph-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM"],
     
     # Top Backgrounds
+    "TBbarQ_t_channel_4FS_Summer22": ["F", 2, "2022", "MC_background",
+            "/TBbarQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM"],
+    "TbarBQ_t_channel_4FS_Summer22": ["F", 2, "2022", "MC_background",
+            "/TbarBQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer22": ["F", 1, "2022", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer22_ext1": ["F", 2, "2022", "MC_background",
@@ -370,6 +374,10 @@ datasets_info = {
             "/EWK-2Mu2J_M2Mu-105to160_M2J-120_TuneCP5_13p6TeV_madgraph-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM"],
 
     # Top Backgrounds
+    "TBbarQ_t_channel_4FS_Summer22EE": ["F", 2, "2022EE", "MC_background",
+            "/TBbarQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM"],
+    "TbarBQ_t_channel_4FS_Summer22EE": ["F", 2, "2022EE", "MC_background",
+            "/TbarBQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer22EE": ["F", 1, "2022EE", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM"],
     "TTtoLNu2Q_Summer22EE": ["F", 1, "2022EE", "MC_background",
@@ -502,6 +510,12 @@ datasets_info = {
             "/EWK-2Mu2J_M2Mu-105to160_M2J-120_TuneCP5_13p6TeV_madgraph-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM"],
 
     # Top Backgrounds
+    "TBbarQ_t_channel_4FS_Summer23": ["F", 2, "2023", "MC_background",
+            "/TBbarQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM"],
+    "TbarBQ_t_channel_4FS_Summer23": ["F", 2, "2023", "MC_background",
+            "/TbarBQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM"],
+    "TbarWplustoLNu2Q_Summer23": ["F", 2, "2023", "MC_background",
+            "/TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v6/NANOAODSIM"],
     "TTto2L2Nu_Summer23": ["F", 2, "2023", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM"],
     "TTtoLNu2Q_Summer23": ["F", 2, "2023", "MC_background",
@@ -516,7 +530,6 @@ datasets_info = {
             "/TbarWplusto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v4/NANOAODSIM"],
     "TbarWplusto4Q_Summer23": ["F", 2, "2023", "MC_background",
             "/TbarWplusto4Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v4/NANOAODSIM"],
-    #"TbarWplustoLNu2Q_Summer23": ["F", 2, "2023", "MC_background", ""],
     "TbarQtoLNu-t-channel_Summer23": ["F", 2, "2023", "MC_background",
             "/TbarQtoLNu-t-channel_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM"],
     "TQbartoLNu-t-channel_Summer23": ["F", 2, "2023", "MC_background",
@@ -597,6 +610,12 @@ datasets_info = {
 
 
     # Top Backgrounds
+    "TBbarQ_t_channel_4FS_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
+            "/TBbarQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
+    "TbarBQ_t_channel_4FS_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
+            "/TbarBQ_t-channel_4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
+    "TbarWplustoLNu2Q_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
+            "/TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v3/NANOAODSIM"],
     "TTtoLNu2Q_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
@@ -611,8 +630,6 @@ datasets_info = {
             "/TbarWplusto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
     "TbarWplusto4Q_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
             "/TbarWplusto4Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
-    #"TbarWplustoLNu2Q_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
-    #       "/TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
     "TbarQtoLNu-t-channel_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
             "/TbarQtoLNu-t-channel_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM"],
     "TQbartoLNu-t-channel_Summer23BPix": ["F", 2, "2023BPix", "MC_background",
@@ -719,16 +736,22 @@ datasets_info = {
             "/EWK-2Mu2J_Bin-M2Mu-105to160-M2J-120_TuneCP5_13p6TeV_madgraph-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],
     
     # Top Backgrounds
+    "TBbartoLplusNuBbar-s-channel_Summer24": ["F", 2, "2024", "MC_background",
+            "/TBbartoLplusNuBbar-s-channel-4FS_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TWminusto2L2Nu_Summer24": ["F", 2, "2024", "MC_background",
+            "/TWminusto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TWminustoLNu2Q_Summer24": ["F", 2, "2024", "MC_background",
+            "/TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TbarBtoLminusNuB-s-channel_Summer24": ["F", 2, "2024", "MC_background",
+            "/TbarBtoLminusNuB-s-channel-4FS_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TbarWplustoLNu2Q_Summer24": ["F", 2, "2024", "MC_background",
+            "/TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer24": ["F", 2, "2024", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM"],
     "TTtoLNu2Q_Summer24": ["F", 1, "2024", "MC_background",
             "/TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     
-    #"TWminusto2L2Nu_Summer24": ["F", 2, "20234", "MC_background",
-    #        ""],
     #"TWminusto4Q_Summer24": ["F", 2, "2024", "MC_background",
-    #        ""],
-    #"TWminustoLNu2Q_Summer24": ["F", 2, "2024", "MC_background",
     #        ""],
     "TbarWplusto2L2Nu_Summer24": ["F", 2, "2024", "MC_background",
             "/TbarWplusto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
@@ -744,6 +767,14 @@ datasets_info = {
     #        ""],
 
     # DiBoson Backgrounds
+    "WWW_4F_Summer24": ["F", 2, "2024", "MC_background",
+            "/WWW-4F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "WWZ_4F_Summer24": ["F", 2, "2024", "MC_background",
+            "/WWZ-4F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "WZZ_Summer24": ["F", 2, "2024", "MC_background",
+            "/WZZ-5F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "ZZZ_Summer24": ["F", 2, "2024", "MC_background",
+            "/ZZZ-5F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "WZto2L2Q_Summer24": ["F", 2, "2024", "MC_background",
             "/WZto2L2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "WZto3LNu_Summer24": ["F", 2, "2024", "MC_background",
@@ -832,6 +863,16 @@ datasets_info = {
             "/EWK-2Mu2J_Bin-M2Mu-105to160-M2J-120_TuneCP5_13p6TeV_madgraph-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],
     
     # Top Backgrounds
+    "TBbartoLplusNuBbar-s-channel_Summer25": ["F", 2, "2025", "MC_background",
+            "/TBbartoLplusNuBbar-s-channel-4FS_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TWminusto2L2Nu_Summer25": ["F", 2, "2025", "MC_background",
+            "/TWminusto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TWminustoLNu2Q_Summer25": ["F", 2, "2025", "MC_background",
+            "/TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TbarBtoLminusNuB-s-channel_Summer25": ["F", 2, "2025", "MC_background",
+            "/TbarBtoLminusNuB-s-channel-4FS_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "TbarWplustoLNu2Q_Summer25": ["F", 2, "2025", "MC_background",
+            "/TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "TTto2L2Nu_Summer25": ["F", 2, "2025", "MC_background",
             "/TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM"],
     "TTtoLNu2Q_Summer25": ["F", 1, "2025", "MC_background",
@@ -843,6 +884,14 @@ datasets_info = {
             "/TbarWplusto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
 
     # DiBoson Backgrounds
+    "WWW_4F_Summer25": ["F", 2, "2025", "MC_background",
+            "/WWW-4F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "WWZ_4F_Summer25": ["F", 2, "2025", "MC_background",
+            "/WWZ-4F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "WZZ_Summer25": ["F", 2, "2025", "MC_background",
+            "/WZZ-5F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
+    "ZZZ_Summer25": ["F", 2, "2025", "MC_background",
+            "/ZZZ-5F_TuneCP5_13p6TeV_amcatnlo-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "WZto2L2Q_Summer25": ["F", 2, "2025", "MC_background",
             "/WZto2L2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     "WZto3LNu_Summer25": ["F", 2, "2025", "MC_background",

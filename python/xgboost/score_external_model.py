@@ -30,7 +30,7 @@ import xgboost as xgb
 import xgb_kfold as kf
 import xgb_utils
 
-NOMINAL_TUPLES = ["Data", "DY", "EWK", "TT", "DiBoson", "ggH", "VBF"]
+NOMINAL_TUPLES = ["Data", "DY", "EWK", "TT", "DiBoson", "TriBoson", "ggH", "VBF"]
 CHUNK_ROWS = 500_000
 
 
