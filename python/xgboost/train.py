@@ -115,12 +115,12 @@ SMOKE_TRIALS = 3
 SMOKE_ROUNDS = 20
 
 STAGES = ("dev", "test", "final", "apply", "all", "legacy", "compare")
-NOMINAL_TUPLES = ["Data", "DY", "EWK", "TT", "DiBoson", "ggH", "VBF"]
+NOMINAL_TUPLES = ["Data", "DY", "EWK", "TT", "DiBoson", "TriBoson", "ggH", "VBF"]
 # The training background skims use EWK_merged (Herwig + Pythia EWK, scripts/merge_ewk.py) for more MC
 # statistics; BDT scores are appended to the Herwig "EWK" tuple only, which stays the nominal EWK downstream.
 # --stage compare --plots-only reads these per-sample compare tuples instead of re-scoring the
 # training skims; they must be the samples hadded into the skims (root_io/skim/<ch>/hadd_skim.sh)
-COMPARE_SAMPLES = {"background": ["DY", "EWK_merged", "TT", "DiBoson"], "signal": ["ggH", "VBF"]}
+COMPARE_SAMPLES = {"background": ["DY", "EWK_merged", "TT", "DiBoson", "TriBoson"], "signal": ["ggH", "VBF"]}
 
 # Training-weight schemes (see compute_w_fit), keyed by the weight tag used in the output names
 WEIGHT_SCHEMES = {

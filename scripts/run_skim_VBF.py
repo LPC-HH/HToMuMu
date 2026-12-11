@@ -80,6 +80,7 @@ background_datasets= [
     "DY",
     "TT",
     "DiBoson",
+    "TriBoson",
     "EWK",
     "EWK_merged",  # Herwig + Pythia EWK (scripts/merge_ewk.py): training background only
 ]

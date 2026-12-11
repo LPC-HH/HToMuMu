@@ -111,6 +111,14 @@ merge DiBoson_Combined_tuples.root \
     ${EOS_HADD_PATH}DiBoson_2024_tuples.root \
     ${EOS_HADD_PATH}DiBoson_2025_tuples.root
 
+merge TriBoson_Combined_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2022_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2022EE_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2023_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2023BPix_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2024_tuples.root \
+    ${EOS_HADD_PATH}TriBoson_2025_tuples.root
+
 
 merge ggH_Combined_tuples.root \
     ${EOS_HADD_PATH}ggH_2022_tuples.root \

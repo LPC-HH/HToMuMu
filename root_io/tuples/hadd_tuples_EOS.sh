@@ -29,7 +29,7 @@ COPY_TO_EOS=false
 DELETE_AFTER_COPY=false
 
 ALL_ERAS="2022 2022EE 2023 2023BPix 2024 2025 2026"
-ALL_TYPES="Data DY EWK TT DiBoson ggH VBF ttH"
+ALL_TYPES="Data DY EWK TT DiBoson TriBoson ggH VBF ttH"
 SEL_ERAS="${ALL_ERAS}"
 SEL_TYPES="${ALL_TYPES}"
 
@@ -351,7 +351,8 @@ merge_selected EWK_pythia_2022_tuples.root \
 
 merge_selected TT_2022_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer22{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer22{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer22{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBQ_t_channel_4FS,TBbarQ_t_channel_4FS,TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer22{,_ext*}/*.root
 
 merge_selected DiBoson_2022_tuples.root \
     ${EOS_PATH}WZto2L2Q_*22{,_ext*}/*.root \
@@ -360,6 +361,9 @@ merge_selected DiBoson_2022_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*22{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*22{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*22{,_ext*}/*.root
+
+merge_selected TriBoson_2022_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer22{,_ext*}/*.root
 
 merge_selected ggH_2022_tuples.root \
     ${EOS_PATH}ggH_*22{,_ext*}/*.root
@@ -397,7 +401,8 @@ merge_selected EWK_pythia_2022EE_tuples.root \
 
 merge_selected TT_2022EE_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer22EE{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer22EE{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer22EE{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBQ_t_channel_4FS,TBbarQ_t_channel_4FS,TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer22EE{,_ext*}/*.root
 
 merge_selected DiBoson_2022EE_tuples.root \
     ${EOS_PATH}WZto2L2Q_*22EE{,_ext*}/*.root \
@@ -406,6 +411,9 @@ merge_selected DiBoson_2022EE_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*22EE{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*22EE{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*22EE{,_ext*}/*.root
+
+merge_selected TriBoson_2022EE_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer22EE{,_ext*}/*.root
 
 merge_selected ggH_2022EE_tuples.root \
     ${EOS_PATH}ggH_*22EE{,_ext*}/*.root
@@ -443,7 +451,8 @@ merge_selected EWK_pythia_2023_tuples.root \
 
 merge_selected TT_2023_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer23{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer23{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer23{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBQ_t_channel_4FS,TBbarQ_t_channel_4FS,TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer23{,_ext*}/*.root
 
 merge_selected DiBoson_2023_tuples.root \
     ${EOS_PATH}WZto2L2Q_*23{,_ext*}/*.root \
@@ -452,6 +461,9 @@ merge_selected DiBoson_2023_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*23{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*23{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*23{,_ext*}/*.root
+
+merge_selected TriBoson_2023_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer23{,_ext*}/*.root
 
 merge_selected ggH_2023_tuples.root \
     ${EOS_PATH}ggH_*23{,_ext*}/*.root
@@ -485,7 +497,8 @@ merge_selected EWK_pythia_2023BPix_tuples.root \
 
 merge_selected TT_2023BPix_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer23BPix{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer23BPix{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer23BPix{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBQ_t_channel_4FS,TBbarQ_t_channel_4FS,TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer23BPix{,_ext*}/*.root
 
 merge_selected DiBoson_2023BPix_tuples.root \
     ${EOS_PATH}WZto2L2Q_*23BPix{,_ext*}/*.root \
@@ -494,6 +507,9 @@ merge_selected DiBoson_2023BPix_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*23BPix{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*23BPix{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*23BPix{,_ext*}/*.root
+
+merge_selected TriBoson_2023BPix_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer23BPix{,_ext*}/*.root
 
 merge_selected ggH_2023BPix_tuples.root \
     ${EOS_PATH}ggH_*23BPix{,_ext*}/*.root
@@ -526,7 +542,8 @@ merge_selected EWK_pythia_2024_tuples.root \
 
 merge_selected TT_2024_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer24{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer24{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer24{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer24{,_ext*}/*.root
 
 merge_selected DiBoson_2024_tuples.root \
     ${EOS_PATH}WZto2L2Q_*24{,_ext*}/*.root \
@@ -535,6 +552,9 @@ merge_selected DiBoson_2024_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*24{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*24{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*24{,_ext*}/*.root
+
+merge_selected TriBoson_2024_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer24{,_ext*}/*.root
 
 merge_selected ggH_2024_tuples.root \
     ${EOS_PATH}ggH_*24{,_ext*}/*.root
@@ -572,7 +592,8 @@ merge_selected EWK_pythia_2025_tuples.root \
 
 merge_selected TT_2025_tuples.root \
     ${EOS_PATH}TTto2L2Nu_Summer25{,_ext*}/*.root \
-    ${EOS_PATH}TTtoLNu2Q_Summer25{,_ext*}/*.root
+    ${EOS_PATH}TTtoLNu2Q_Summer25{,_ext*}/*.root \
+    ${EOS_PATH}{TbarBtoLminusNuB-s-channel,TBbartoLplusNuBbar-s-channel}_Summer25{,_ext*}/*.root
 
 merge_selected DiBoson_2025_tuples.root \
     ${EOS_PATH}WZto2L2Q_*25{,_ext*}/*.root \
@@ -581,6 +602,9 @@ merge_selected DiBoson_2025_tuples.root \
     ${EOS_PATH}ZZto2L2Q_*25{,_ext*}/*.root \
     ${EOS_PATH}ZZto4L_*25{,_ext*}/*.root \
     ${EOS_PATH}WWto2L2Nu_*25{,_ext*}/*.root
+
+merge_selected TriBoson_2025_tuples.root \
+    ${EOS_PATH}{WWW_4F,WWZ_4F,WZZ,ZZZ}_Summer25{,_ext*}/*.root
 
 merge_selected ggH_2025_tuples.root \
     ${EOS_PATH}ggH_*25{,_ext*}/*.root
