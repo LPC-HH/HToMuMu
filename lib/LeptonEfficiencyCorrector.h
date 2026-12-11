@@ -38,10 +38,12 @@ class LeptonEfficiencyCorrector {
             const string& key,
             const map<string, correction::Variable::Type>& example
           );
-    float give_eff(const string& type, float muon_pt, float muon_eta);
+    float give_eff(const string& type, float muon_pt, float muon_eta,
+                   bool use_tight_wp = false);
   
 
 private:
+  bool has_tight_offline_ = false;
   std::vector<TH2F*> effmaps_;
   std::vector<float> ret_;
   int nLep_;

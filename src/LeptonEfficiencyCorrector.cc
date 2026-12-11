@@ -16,6 +16,11 @@ namespace fs = filesystem;
 
 unique_ptr<correction::CorrectionSet> cset;
 
+namespace {
+const char* const tight_id_key = "NUM_TightID_DEN_TrackerMuons";
+const char* const tight_iso_key = "NUM_TightPFIso_DEN_TightID";
+}
+
 void LeptonEfficiencyCorrector::initializeCorrections(const std::string& year_num) {
     //std::string basePath = "/afs/cern.ch/user/y/yulou/CMSSW_14_0_14/src/HToMuMu/data/leptonSF/";
     std::string basePath = "./data/leptonSF/";
@@ -38,6 +43,13 @@ void LeptonEfficiencyCorrector::initializeCorrections(const std::string& year_nu
 
     cset = loadCorrectionSet(basePath + "muon_Z.json.gz");
 
+    has_tight_offline_ = false;
+    if (year_num == "2024" || year_num == "2025" || year_num == "2026") {
+        has_tight_offline_ = std::count_if(cset->begin(), cset->end(), [](const auto& correction) {
+            return correction.first == tight_id_key || correction.first == tight_iso_key;
+        }) == 2;
+    }
+
     std::cout << "Muon efficiency corrections initialized" << std::endl;
 }
 
@@ -57,7 +69,8 @@ float LeptonEfficiencyCorrector::runner(const unique_ptr<correction::CorrectionS
 float LeptonEfficiencyCorrector::give_eff(
     const string& type,
     float muon_pt,
-    float muon_eta)
+    float muon_eta,
+    bool use_tight_wp)
 {
     static const map<string, pair<string, string>> type_config = {
         {"TRIG", {"NUM_IsoMu24_DEN_CutBasedIdMedium_and_PFIsoMedium", "nominal"}},
@@ -88,11 +101,12 @@ float LeptonEfficiencyCorrector::give_eff(
             "Cannot request DATAeff and MCeff simultaneously: " + type);
     }
 
-    float min_pt = 0.0;
+    const bool use_tight_offline = category != "TRIG" && use_tight_wp && has_tight_offline_;
+    float min_pt = 20.0f;
     if (category == "TRIG")
-        min_pt = 26.0;
-    else if (category == "ID" || category == "ISO")
-        min_pt = 20.0;
+        min_pt = 26.0f;
+    else if (use_tight_offline)
+        min_pt = 10.0f;
 
     if (muon_pt < min_pt) {
 
@@ -111,8 +125,11 @@ float LeptonEfficiencyCorrector::give_eff(
 
 
 
-    const auto& config = type_config.at(category);
-    const std::string& final_key = config.first;
+    std::string final_key = type_config.at(category).first;
+    if (category == "TRIG" && use_tight_wp)
+        final_key = "NUM_IsoMu24_DEN_CutBasedIdTight_and_PFIsoTight";
+    else if (use_tight_offline)
+        final_key = category == "ID" ? tight_id_key : tight_iso_key;
 
     std::string scale_type = "nominal";
     if (type.find("_up") != std::string::npos)

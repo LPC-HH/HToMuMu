@@ -318,6 +318,7 @@ class HmmAnalyzer : public MainEvent {
     float getPileupWeightUp(int);
     float getPileupWeightDown(int);
     //bool passesJetPtSelection(int index, float corrected_pt);
+    bool passesJetIdTight(int index);
     bool passesJetIdTightLepVeto(int index);
     bool isValidJet(int index, float corrected_pt);
     void EventLoop();
@@ -846,38 +847,9 @@ float HmmAnalyzer::getPileupWeightDown(int NPU) {
     }
 }
 
-//bool HmmAnalyzer::passesJetPtSelection(int index, float corrected_pt) {
-    //if (yearst == "2022" || yearst == "2022EE" || yearst == "2023" || yearst == "2023BPix"){
-        //if (fabs(Jet_eta[index]) < 2.5){
-            //return true;
-        //}
-        //else if (fabs(Jet_eta[index]) < 5){
-            //return (corrected_pt > 50);
-        //}
-
-    //} else if (yearst == "2024"){
-        //if (fabs(Jet_eta[index]) < 2.5){ //TODO: Fix this
-            //return true;
-        //}
-        //else if (fabs(Jet_eta[index]) < 3){
-            //return (corrected_pt > 50);
-        //}
-        //else {
-            //return true;
-        //}
-    //} else if (yearst == "2025"){
-        //return true;
-
-    //} else {
-        //std::cerr << "Jet pT era not found" << std::endl;
-        //return false;
-    //}
-//}
-
-bool HmmAnalyzer::passesJetIdTightLepVeto(int index) {
+bool HmmAnalyzer::passesJetIdTight(int index) {
 
     bool Jet_passJetIdTight = false;
-    bool Jet_passJetIdTightLepVeto = false;
 
     if (NANOAOD_VERSION.at(year) == "v12") {
 
@@ -899,15 +871,6 @@ bool HmmAnalyzer::passesJetIdTightLepVeto(int index) {
                 (Jet_neEmEF[index] < 0.4);
         }
 
-        if (fabs(Jet_eta[index]) <= 2.7) {
-            Jet_passJetIdTightLepVeto =
-                Jet_passJetIdTight &&
-                (Jet_muEF[index] < 0.8) &&
-                (Jet_chEmEF[index] < 0.8);
-        }
-        else {
-            Jet_passJetIdTightLepVeto = Jet_passJetIdTight;
-        }
     }
 
     else {  // NanoAOD v15
@@ -945,21 +908,20 @@ bool HmmAnalyzer::passesJetIdTightLepVeto(int index) {
                 (Jet_neEmEF[index] < 0.4);
         }
 
-        if (fabs(Jet_eta[index]) <= 2.7) {
-
-            Jet_passJetIdTightLepVeto =
-                Jet_passJetIdTight &&
-                (Jet_muEF[index] < 0.8) &&
-                (Jet_chEmEF[index] < 0.8);
-        }
-        else {
-            Jet_passJetIdTightLepVeto = Jet_passJetIdTight;
-        }
     }
 
-    return Jet_passJetIdTightLepVeto;
+    return Jet_passJetIdTight;
 }
 
+bool HmmAnalyzer::passesJetIdTightLepVeto(int index) {
+    if (!passesJetIdTight(index))
+        return false;
+
+    if (fabs(Jet_eta[index]) <= 2.7)
+        return Jet_muEF[index] < 0.8 && Jet_chEmEF[index] < 0.8;
+
+    return true;
+}
 
 bool HmmAnalyzer::isValidJet(int index, float corrected_pt) {
 
@@ -967,7 +929,7 @@ bool HmmAnalyzer::isValidJet(int index, float corrected_pt) {
         return (
             corrected_pt > 15. &&
             fabs(Jet_eta[index]) < 4.7 &&
-            passesJetIdTightLepVeto(index)
+            passesJetIdTight(index)
         );
     }
     else{

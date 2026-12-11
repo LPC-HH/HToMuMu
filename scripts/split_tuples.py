@@ -9,10 +9,10 @@ import uproot
 UPROOT_OPEN = dict(file_handler=uproot.MultithreadedFileSource)
 from pathlib import Path
 
-import numpy as np
-
 sys_path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
-from bdt_categories_io import get_bdt_cuts, load_bdt_categories, variant_dir_suffix
+from bdt_categories_io import (
+    DEFAULT_BDT_VARIANT, get_bdt_cuts, load_bdt_categories, variant_dir_suffix,
+)
 
 
 def get_output_file_name(data_type, path):
@@ -80,7 +80,6 @@ def split_tuples_by_category(
             input_path = f"./root_io/tuples/BDT_score/{sample}/BFull_SNottH/"
             input_file_name = get_input_file_name(data_type, channel, input_path)
 
-            branches = {}
             BDT_branch = f"BDT_{sample_channel}"
             CAT_branch = (
                 f"is_{sample_channel}_categoryBDT"
@@ -107,74 +106,41 @@ def split_tuples_by_category(
             print(f"[Info] Opening input file: {input_file_name}")
             print(f"[Info] Using BDT branch: {BDT_branch}")
             print(f"[Info] Using CAT branch: {CAT_branch}")
-            # print(f"[Info] Opening input file: {input_file_name}")
+            mass_branch = "diMuon_bsConstrainedMass" if use_bsConstrain else "diMuon_mass"
+            edges = bdt_cuts[sample]
 
-            reweight = 1
+            with uproot.open(input_file_name, **UPROOT_OPEN) as input_file:
+                input_tree = input_file["tree_output"]
+                print(f"[Info] Initial events: {input_tree.num_entries}")
+                empty = input_tree.arrays(selected_branches, entry_stop=0, library="np")
+                if data_type == "signal":
+                    empty["weight"] = empty["weight"] / branching_ratio
+                empty["CMS_hgg_mass"] = empty[mass_branch]
+                branch_types = {name: array.dtype for name, array in empty.items()}
 
-            # if(data_type=="signal"):
-            #     print("Reweighting signal MC")
-            #     reweight = 281.7/170.97
+                categories = []
+                for index, (low, high) in enumerate(zip(edges[:-1], edges[1:])):
+                    name = f"{sample_channel}cat{len(edges) - index - 1}"
+                    tree = file_output.mktree(get_tree_name(data_type, channel, name), branch_types)
+                    categories.append((name, low, high, tree))
 
-            branches = uproot.open(input_file_name, **UPROOT_OPEN)[
-                "tree_output"
-            ].arrays(selected_branches, library="np")
-            # Changing the weight from xs*gen_weight*pu*br*1000/SumGenweight to xs*gen_weight*1000/SumGenweight
-            nominal_mass = branches["diMuon_mass"]
-            bs_mass = branches["diMuon_bsConstrainedMass"]
+                for branches in input_tree.iterate(
+                    selected_branches, step_size=250_000, library="np"
+                ):
+                    if data_type == "signal":
+                        branches["weight"] = branches["weight"] / branching_ratio
+                    mass = branches[mass_branch]
+                    branches["CMS_hgg_mass"] = mass
+                    score = branches[BDT_branch]
+                    baseline = (branches[CAT_branch] == 1) & (mass >= 110) & (mass <= 150)
 
-            if data_type == "signal":
-                branches["weight"] = branches["weight"] / branching_ratio * reweight
+                    for _, low, high, tree in categories:
+                        cuts = baseline & (score > low) & (score < high)
+                        if cuts.any():
+                            tree.extend({name: array[cuts] for name, array in branches.items()})
 
-            # Renameing the mass variable to use the hgg fits code
-            if use_bsConstrain:
-                branches["CMS_hgg_mass"] = branches["diMuon_bsConstrainedMass"]
-            else:
-                # print("we here right")
-                branches["CMS_hgg_mass"] = branches["diMuon_mass"]
-            for category in range(len(bdt_cuts[sample]) - 1):
-
-                cuts = []
-                selected_events = {}
-                print(f"[Info] Inital events: {len(branches['diMuon_mass'])}")
-                print(category)
-
-                mass_nominal = branches["diMuon_mass"]
-                mass_bs = branches["diMuon_bsConstrainedMass"]
-                score = branches[BDT_branch]
-                is_category = branches[CAT_branch] == 1
-
-                lower_bdt = bdt_cuts[sample][category]
-                upper_bdt = bdt_cuts[sample][category + 1]
-
-                bdt_selection = (score >= lower_bdt) & (score < upper_bdt) & is_category
-
-                category_name = (
-                    f"{sample_channel}cat{len(bdt_cuts[sample]) - category - 1}"
-                )
-
-                print(f"\n[CHECK] {category_name}")
-                print(f"BDT range: {lower_bdt} to {upper_bdt}")
-
-                cuts = (
-                    (branches[BDT_branch] > bdt_cuts[sample][category])
-                    & (branches[BDT_branch] < bdt_cuts[sample][category + 1])
-                    & (branches[CAT_branch] == 1)
-                    & (branches["CMS_hgg_mass"] <= 150)
-                    & (branches["CMS_hgg_mass"] >= 110)
-                )
-
-                selected_events = {
-                    name: array[cuts] for name, array in branches.items()
-                }
-
-                print(f"[Info] Final events: {len(branches['diMuon_mass'][cuts])}")
-                print(
-                    f"[Info] Final selected events: {len(selected_events['diMuon_mass'])}"
-                )
-
-                tree_name = get_tree_name(data_type, channel, category_name)
-
-                file_output[tree_name] = selected_events
+                for name, low, high, tree in categories:
+                    print(f"[Info] {name} ({low}, {high}): {tree.num_entries} selected events")
 
     print(f"[Done] Created: {output_file_name}")
 
@@ -200,11 +166,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "-v",
         "--variant",
-        default="base",
-        help="train.py variant label of the BDT scores (e.g. asimovFit_flatMassRes; default base). "
+        help=f"train.py variant label of the BDT scores (default: {DEFAULT_BDT_VARIANT}). "
         "Reads BDT_score/<channel><dir suffix>/ (dir suffix = label without '_', e.g. "
         "asimovFitflatMassRes), uses the cuts saved by plot_BDT_Categories.py --variant <label>, "
-        "and writes split_tuples/<channel><dir suffix>/",
+        "and adds the variant suffix to the output directory when selected explicitly.",
     )
     args = parser.parse_args()
 
@@ -215,14 +180,19 @@ if __name__ == "__main__":
     use_bsConstrain = True
 
     # same order as the BDT_score directories (xgb_utils.scoring_paths): reCat, then the variant
-    file_append = ("reCat" if RECATEGORIZE else "") + variant_dir_suffix(args.variant)
-    out_path = f"./root_io/tuples/split_tuples/{channel}{file_append}"
+    variant = DEFAULT_BDT_VARIANT if args.variant is None else args.variant
+    recat_suffix = "reCat" if RECATEGORIZE else ""
+    file_append = recat_suffix + variant_dir_suffix(variant)
+    output_suffix = recat_suffix
+    if args.variant is not None:
+        output_suffix += args.variant.replace("_", "")
+    out_path = f"./root_io/tuples/split_tuples/{channel}{output_suffix}"
     output_file_name = get_output_file_name(data_type, out_path)
 
     print(f"[Config] Using data_type = {data_type}")
     print(f"[Config] Using channel   = {channel}")
     print(
-        f"[Config] BDT variant     = {args.variant} (BDT_score/<channel>{file_append}/, cuts key <channel>{file_append})"
+        f"[Config] BDT variant     = {variant} (BDT_score/<channel>{file_append}/, cuts key <channel>{file_append})"
     )
     print(f"[Config] Output file= {output_file_name}")
     print(f"[Config] Branching Ratio = {branching_ratio}")

@@ -125,7 +125,7 @@ public :
    // Int_t           Electron_seediPhiOriY[8];   //[nElectron]
    // Int_t           Electron_vidNestedWPBitmap[8];   //[nElectron]
    // Int_t           Electron_vidNestedWPBitmapHEEP[8];   //[nElectron]
-   // Float_t         Electron_deltaEtaSC[8];   //[nElectron]
+   Float_t         Electron_deltaEtaSC[8];   //[nElectron]
    // Float_t         Electron_dr03EcalRecHitSumEt[8];   //[nElectron]
    // Float_t         Electron_dr03HcalDepth1TowerSumEt[8];   //[nElectron]
    // Float_t         Electron_dr03TkSumPt[8];   //[nElectron]
@@ -402,7 +402,7 @@ public :
    Bool_t          Muon_isGlobal[20];   //[nMuon]
    Bool_t          Muon_isPFcand[20];   //[nMuon]
    // Bool_t          Muon_isStandalone[20];   //[nMuon]
-   // Bool_t          Muon_isTracker[20];   //[nMuon]
+   Bool_t          Muon_isTracker[20];   //[nMuon]
    // UChar_t         Muon_jetNDauCharged[20];   //[nMuon]
    Bool_t          Muon_looseId[20];   //[nMuon]
    Bool_t          Muon_mediumId[20];   //[nMuon]
@@ -1972,7 +1972,7 @@ public :
    // TBranch        *b_Electron_seediPhiOriY;   //!
    // TBranch        *b_Electron_vidNestedWPBitmap;   //!
    // TBranch        *b_Electron_vidNestedWPBitmapHEEP;   //!
-   // TBranch        *b_Electron_deltaEtaSC;   //!
+   TBranch        *b_Electron_deltaEtaSC;   //!
    // TBranch        *b_Electron_dr03EcalRecHitSumEt;   //!
    // TBranch        *b_Electron_dr03HcalDepth1TowerSumEt;   //!
    // TBranch        *b_Electron_dr03TkSumPt;   //!
@@ -2250,7 +2250,7 @@ public :
    TBranch        *b_Muon_isGlobal;   //!
    TBranch        *b_Muon_isPFcand;   //!
    // TBranch        *b_Muon_isStandalone;   //!
-   // TBranch        *b_Muon_isTracker;   //!
+   TBranch        *b_Muon_isTracker;   //!
    // TBranch        *b_Muon_jetNDauCharged;   //!
    TBranch        *b_Muon_looseId;   //!
    TBranch        *b_Muon_mediumId;   //!
@@ -3901,8 +3901,8 @@ void MainEvent::Init(TTree *tree, TString nanoAODVersion)
    // fChain->SetBranchAddress("Electron_vidNestedWPBitmap", Electron_vidNestedWPBitmap, &b_Electron_vidNestedWPBitmap);
    // fChain->SetBranchStatus("Electron_vidNestedWPBitmapHEEP", 1);
    // fChain->SetBranchAddress("Electron_vidNestedWPBitmapHEEP", Electron_vidNestedWPBitmapHEEP, &b_Electron_vidNestedWPBitmapHEEP);
-   // fChain->SetBranchStatus("Electron_deltaEtaSC", 1);
-   // fChain->SetBranchAddress("Electron_deltaEtaSC", Electron_deltaEtaSC, &b_Electron_deltaEtaSC);
+   fChain->SetBranchStatus("Electron_deltaEtaSC", 1);
+   fChain->SetBranchAddress("Electron_deltaEtaSC", Electron_deltaEtaSC, &b_Electron_deltaEtaSC);
    // fChain->SetBranchStatus("Electron_dr03EcalRecHitSumEt", 1);
    // fChain->SetBranchAddress("Electron_dr03EcalRecHitSumEt", Electron_dr03EcalRecHitSumEt, &b_Electron_dr03EcalRecHitSumEt);
    // fChain->SetBranchStatus("Electron_dr03HcalDepth1TowerSumEt", 1);
@@ -4299,8 +4299,8 @@ void MainEvent::Init(TTree *tree, TString nanoAODVersion)
    fChain->SetBranchAddress("Muon_isPFcand", Muon_isPFcand, &b_Muon_isPFcand);
    // fChain->SetBranchStatus("Muon_isStandalone", 1);
    // fChain->SetBranchAddress("Muon_isStandalone", Muon_isStandalone, &b_Muon_isStandalone);
-   // fChain->SetBranchStatus("Muon_isTracker", 1);
-   // fChain->SetBranchAddress("Muon_isTracker", Muon_isTracker, &b_Muon_isTracker);
+   fChain->SetBranchStatus("Muon_isTracker", 1);
+   fChain->SetBranchAddress("Muon_isTracker", Muon_isTracker, &b_Muon_isTracker);
    // fChain->SetBranchStatus("Muon_jetNDauCharged", 1);
    // fChain->SetBranchAddress("Muon_jetNDauCharged", Muon_jetNDauCharged, &b_Muon_jetNDauCharged);
    fChain->SetBranchStatus("Muon_looseId", 1);
