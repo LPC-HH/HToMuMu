@@ -195,6 +195,10 @@ class CreateTuple {
     int diMuon_nFSR;
     float mu1_fsrPhoton_pt, mu1_fsrPhoton_dR, mu2_fsrPhoton_pt, mu2_fsrPhoton_dR;
     float mu1_RelIso04_FSR, mu2_RelIso04_FSR;
+    // FSR-isolation vs bare-isolation selection comparison (analyzer >= the FSR-isolation selection)
+    bool has_iso_comparison = false;
+    Bool_t pass_bareIso = false, bareIso_samePair = false;
+    TH1D *h_isoFSRvsBare = nullptr;
 
     /** Read electron variables */
     std::vector<float> *elec_pt;
@@ -566,6 +570,12 @@ CreateTuple::CreateTuple(TString input, TString weightFile, TString output, TStr
     h_nValidSeperatedJets->SetDirectory(0);
     h_nValidNotVetoedJets = (TH1D*)f_input->Get("h_nValidNotVetoedJets");
     h_nValidNotVetoedJets->SetDirectory(0);
+    // Analyzer tuples made before the FSR-isolation selection have neither the counter nor the flags
+    h_isoFSRvsBare = (TH1D*)f_input->Get("h_isoFSRvsBare");
+    if (h_isoFSRvsBare)
+        h_isoFSRvsBare->SetDirectory(0);
+    if (TTree *t = (TTree*)f_input->Get("tree"))
+        has_iso_comparison = t->GetBranch("t_pass_bareIso") != nullptr;
     f_input->Close();
 
     fillChain();
@@ -683,9 +693,10 @@ void CreateTuple::setBranchesAddressesOutput() {
     tree_output->Branch("mu2_pt", &mu2_pt, "mu2_pt/F");
     tree_output->Branch("mu1_phi", &mu1_phi, "mu1_phi/F");
     tree_output->Branch("mu2_phi", &mu2_phi, "mu2_phi/F");
+    // Bare NanoAOD isolation of mu1/mu2 (always stored, for comparison with mu{1,2}_RelIso04_FSR)
+    tree_output->Branch("mu1_RelIso04", &mu1_RelIso04, "mu1_RelIso04/F");
+    tree_output->Branch("mu2_RelIso04", &mu2_RelIso04, "mu2_RelIso04/F");
     if(ifSync){
-        tree_output->Branch("mu1_RelIso04", &mu1_RelIso04, "mu1_RelIso04/F");
-        tree_output->Branch("mu2_RelIso04", &mu2_RelIso04, "mu2_RelIso04/F");
         tree_output->Branch("mu1_looseID", &mu1_looseID, "mu1_looseID/O");
         tree_output->Branch("mu2_looseID", &mu2_looseID, "mu2_looseID/O");
         tree_output->Branch("mu1_mediumID", &mu1_mediumID, "mu1_mediumID/O");
@@ -729,6 +740,10 @@ void CreateTuple::setBranchesAddressesOutput() {
     tree_output->Branch("mu2_fsrPhoton_dR", &mu2_fsrPhoton_dR, "mu2_fsrPhoton_dR/F");
     tree_output->Branch("mu1_RelIso04_FSR", &mu1_RelIso04_FSR, "mu1_RelIso04_FSR/F");
     tree_output->Branch("mu2_RelIso04_FSR", &mu2_RelIso04_FSR, "mu2_RelIso04_FSR/F");
+    if (has_iso_comparison) {
+        tree_output->Branch("pass_bareIso", &pass_bareIso, "pass_bareIso/O");
+        tree_output->Branch("bareIso_samePair", &bareIso_samePair, "bareIso_samePair/O");
+    }
     tree_output->Branch("gen_mll", &gen_mll, "gen_mll/F");
     tree_output->Branch("gen_Vpt", &gen_Vpt, "gen_Vpt/F");
     tree_output->Branch("gen_Vmass", &gen_Vmass, "gen_Vmass/F");
@@ -1071,6 +1086,12 @@ void CreateTuple::setBranchesAddressesInput() {
     tree_input->SetBranchAddress("t_mu2_fsrPhoton_dR", &mu2_fsrPhoton_dR);
     tree_input->SetBranchStatus("t_mu2_pfRelIso04_all_FSR", 1);
     tree_input->SetBranchAddress("t_mu2_pfRelIso04_all_FSR", &mu2_RelIso04_FSR);
+    if (has_iso_comparison) {
+        tree_input->SetBranchStatus("t_pass_bareIso", 1);
+        tree_input->SetBranchAddress("t_pass_bareIso", &pass_bareIso);
+        tree_input->SetBranchStatus("t_bareIso_samePair", 1);
+        tree_input->SetBranchAddress("t_bareIso_samePair", &bareIso_samePair);
+    }
     tree_input->SetBranchStatus("t_diMuon_nFSR", 1);
     tree_input->SetBranchAddress("t_diMuon_nFSR", &diMuon_nFSR);
     // Hard-process (pre-FSR) gen dimuon mass: truth reference for the FSR recovery validation
@@ -1767,6 +1788,13 @@ void CreateTuple::saveTree() {
     h_nNoExtraMuon->Write();
     h_nNoExtraElectron->Write();
     h_nTriggerMatch->Write();
+    if (h_isoFSRvsBare) {
+        // Normalised like the event weight without per-event SFs (gen_weight * pu * scale_factor). For stitched DY
+        // the per-event stitch weights are NOT applied here, so the DY FSR/bare-only fractions are approximate.
+        if (!is_data)
+            h_isoFSRvsBare->Scale(scale_factor);
+        h_isoFSRvsBare->Write();
+    }
     h_nInFinalMassRange->Write();
     h_nBjetRejection->Write();
     h_nJets->Write();

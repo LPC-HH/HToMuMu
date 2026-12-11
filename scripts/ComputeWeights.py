@@ -27,7 +27,7 @@ DEFAULT_N_THREADS = 16
 #EOS_PATH = f"/eos/uscms/store/group/lpchmumu/$USER/analyzer_HiggsMuMu_{v.ANALYZER_VERSION_NUMBER}/"
 
 user = os.getenv('LOGNAME')
-EOS_OUTPUT_AREA = "user"
+EOS_OUTPUT_AREA = "group"
 EOS_AREA_BASES = {
     "group": "/eos/uscms/store/group/lpchmumu/" + user,
     "user": "/eos/uscms/store/user/" + user,

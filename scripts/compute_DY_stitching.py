@@ -70,7 +70,7 @@ if era_arg != "all" and era_arg not in ALL_ERAS:
 eras = ALL_ERAS if era_arg == "all" else [era_arg]
 
 user = os.getenv('LOGNAME')
-EOS_OUTPUT_AREA = "user"
+EOS_OUTPUT_AREA = "group"
 EOS_AREA_BASES = {
     "group": "/eos/uscms/store/group/lpchmumu/" + user,
     "user": "/eos/uscms/store/user/" + user,
@@ -284,7 +284,16 @@ for era in eras:
     # ---- Z pT reweighting: one renormalization per region for the inclusive DY (the J_p) ----
     J_names = [f"J{p}" for p in range(N_PARTON_BINS)]
     zpt_norm = None
-    if all(samples[n]["zpt"] is not None and samples[n]["zpt_rw"] is not None for n in J_names):
+    has_zpt = {n: samples[n]["zpt"] is not None and samples[n]["zpt_rw"] is not None for n in samples}
+    if any(has_zpt.values()) and not all(has_zpt.values()):
+        # stitch_zpt_norm goes to every DY sample, and CreateTuple then requires t_gen_Vpt in each one's analyzer
+        # output: a mix of old and new analyzer outputs would only fail later, inside the condor tuple jobs
+        print("[ERROR] Z pT reweighting sums (h_sumOfgenWeight_zptRegion[_rw]) present for "
+              + ", ".join(n for n in samples if has_zpt[n]) + " but missing for "
+              + ", ".join(n for n in samples if not has_zpt[n])
+              + ". Re-run the analyzer on the missing samples (all DY must come from the same analyzer version)")
+        exit(1)
+    if all(has_zpt[n] for n in J_names):
         sigma_r = sum(sigma[n] * samples[n]["zpt"] / samples[n]["total"] for n in J_names)
         sigma_r_rw = sum(sigma[n] * samples[n]["zpt_rw"] / samples[n]["total"] for n in J_names)
         zpt_norm = np.divide(sigma_r, sigma_r_rw, out=np.ones_like(sigma_r), where=sigma_r_rw > 0)

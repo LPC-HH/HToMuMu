@@ -195,16 +195,24 @@ def _is_dimuon_mass(variable):
             and "err" not in name and "reso" not in name)
 
 
+def _blind_veto_masses(variable):
+    # Always the BS-constrained mass, whatever the plotted variable; when the plotted variable is itself
+    # another dimuon mass, also that one, so none of its entries land in 120-130 GeV
+    veto_masses = [BLIND_MASS]
+    if _is_dimuon_mass(variable) and variable != BLIND_MASS:
+        veto_masses.append(variable)
+    return veto_masses
+
+
+def _veto_cut(mass):
+    return f"({mass} > 130) | ({mass} < 120)"
+
+
 def _mass_window_cuts(variable, Z_study, veto_signal_region):
     mass = _mass_variable(variable)
     cuts = []
     if veto_signal_region:
-        # Always on the BS-constrained mass, whatever the plotted variable; when the plotted variable is itself
-        # another dimuon mass, also on it, so none of its entries land in 120-130 GeV
-        veto_masses = [BLIND_MASS]
-        if _is_dimuon_mass(variable) and variable != BLIND_MASS:
-            veto_masses.append(variable)
-        cuts += [f"({m} > 130) | ({m} < 120)" for m in veto_masses]
+        cuts += [_veto_cut(m) for m in _blind_veto_masses(variable)]
     if not Z_study:
         cuts.append(f"({mass} > 110) & ({mass} < 150)")
     return cuts
@@ -278,6 +286,11 @@ def get_histograms_from_tuple(
     # Mass window: background on the same sidebands as data, signal on the full 110-150 window
     if variable != _mass_variable(variable):
         cuts += _mass_window_cuts(variable, Z_study, veto_signal_region=is_background)
+    elif is_background:
+        # Plotting the selection mass itself (diMuon_mass): no window cut, and the plotted mass stays unvetoed so the
+        # MC shape is shown in 120-130 GeV, but veto the other blinded masses exactly as for Data. Otherwise Data loses
+        # the sideband events whose BS-constrained mass is in 120-130 GeV while MC keeps them (fake Data/MC deficit).
+        cuts += [_veto_cut(m) for m in _blind_veto_masses(variable) if m != variable]
 
     # Production category
     if production_channel != "":

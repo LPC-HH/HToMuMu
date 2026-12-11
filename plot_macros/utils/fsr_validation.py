@@ -1,10 +1,3 @@
-"""Helpers for plot_fsr_validation.py: loading, blinding, invariants, metrics, plotting.
-
-Inputs are final CreateTuple outputs (tree ``tree_output``) produced since FSR recovery became the baseline
-(un-suffixed kinematics FSR-dressed, bare values in ``*_noFSR``).
-Run from ``plot_macros/`` (same convention as the other macros).
-"""
-
 from __future__ import annotations
 
 import glob
@@ -56,6 +49,19 @@ for _mu in ("mu1", "mu2"):
     ]
 MC_BRANCHES = ["gen_mll"]
 
+# FSR-subtracted vs bare muon isolation (optional: only in tuples made since the FSR-isolation selection).
+# The analyzer subtracts the chosen photon only if ISO_VETO_DR < DeltaR(mu, gamma) < ISO_CONE_DR
+# (FSR_MUON_ISO_VETO_DR / FSR_MUON_ISO_CONE_DR in src/HmmAnalyzer.cc); other muons keep the bare isolation.
+ISO_BRANCHES = [f"{mu}_RelIso04{s}" for mu in ("mu1", "mu2") for s in ("", "_FSR")] + [
+    "pass_bareIso",
+    "bareIso_samePair",
+]
+ISO_VETO_DR = 0.01
+ISO_CONE_DR = 0.4
+ISO_CUT_LOOSE = 0.25  # valid-muon and pair selection
+ISO_CUT_TIGHT = 0.15  # trigger-matched muon
+ISO_COUNTER = "h_isoFSRvsBare"  # analyzer-stage yield counter: bins both / FSR iso only / bare iso only
+
 
 # --------------------------------------------------------------------------------------------------------- #
 # Loading
@@ -81,6 +87,14 @@ def load(files: list[str], is_data: bool, max_events: int | None = None) -> ak.A
         return None
     is_data = is_data or any(looks_like_data(f) for f in files)
     branches = SCALAR_BRANCHES + ([] if is_data else MC_BRANCHES)
+    # Optional isolation-comparison branches: used only if every file has all of them
+    has_iso_branches = True
+    for path in files:
+        with ur.open(path) as f:
+            available = set(f[TREE_NAME].keys())
+        has_iso_branches = has_iso_branches and all(b in available for b in ISO_BRANCHES)
+    if has_iso_branches:
+        branches = branches + ISO_BRANCHES
     arrays = []
     n_read = 0
     for path in files:
@@ -107,6 +121,35 @@ def load(files: list[str], is_data: bool, max_events: int | None = None) -> ak.A
         for mass in MASS_BRANCHES:
             assert ak.all(events[mass] < DATA_MAX_MASS)
     return events
+
+
+def has_iso(events) -> bool:
+    """True if the events carry the FSR-vs-bare isolation branches."""
+    return events is not None and all(b in events.fields for b in ISO_BRANCHES)
+
+
+def iso_photon_in_cone(events, mu) -> np.ndarray:
+    """Muons whose chosen FSR photon is subtracted from the isolation (the only ones where the two differ)."""
+    dr = np_(events, f"{mu}_fsrPhoton_dR")
+    return (np_(events, f"{mu}_hasFSR") > 0) & (dr > ISO_VETO_DR) & (dr < ISO_CONE_DR)
+
+
+def load_iso_counter(files: list[str]) -> dict[str, float] | None:
+    """Sum the analyzer-stage counter over files. Returns {both, fsr_only, bare_only} and their variances
+    ({key}_var), or None if any file lacks it. MC is normalised in CreateTuple (lumi * XS / sum genWeight,
+    without per-event SFs or DY stitch weights); data is counted with unit weights outside 120-130 GeV."""
+    vals, var = np.zeros(3), np.zeros(3)
+    for path in files:
+        with ur.open(path) as f:
+            if ISO_COUNTER not in f:
+                return None
+            h = f[ISO_COUNTER]
+            vals += h.values()
+            var += h.variances()
+    out = {}
+    for i, k in enumerate(("both", "fsr_only", "bare_only")):
+        out[k], out[f"{k}_var"] = float(vals[i]), float(var[i])
+    return out
 
 
 def np_(events, branch) -> np.ndarray:
@@ -143,6 +186,18 @@ def invariants(events, tol=1e-3) -> dict[str, int]:
     m_fsr, m = np_(events, "diMuon_bsConstrainedMass"), np_(events, "diMuon_bsConstrainedMass_noFSR")
     out["mass < mass_noFSR (photon cannot lower m)"] = int(np.sum(m_fsr < m - tol))
     out["nFSR == 0 but mass != mass_noFSR"] = int(np.sum((nfsr == 0) & ~np.isclose(m_fsr, m, atol=tol)))
+    if has_iso(events):
+        for mu in ("mu1", "mu2"):
+            iso, iso_fsr = np_(events, f"{mu}_RelIso04"), np_(events, f"{mu}_RelIso04_FSR")
+            cone = iso_photon_in_cone(events, mu)
+            out[f"{mu}: no photon in iso cone but iso_FSR != bare iso"] = int(
+                np.sum(~cone & ~np.isclose(iso_fsr, iso, atol=1e-6, rtol=1e-5))
+            )
+            out[f"{mu}: iso_FSR < 0"] = int(np.sum(iso_fsr < 0))
+            out[f"{mu}: iso_FSR fails the 0.25 pair cut"] = int(np.sum(iso_fsr >= ISO_CUT_LOOSE))
+        out["same pair flagged but bare selection failed"] = int(
+            np.sum(ak.to_numpy(events["bareIso_samePair"]) & ~ak.to_numpy(events["pass_bareIso"]))
+        )
     return out
 
 
@@ -289,14 +344,8 @@ def overlay(
     vlines=(),
     fit_range=None,
     sigma_eff_band=False,
+    per_gev=False,
 ):
-    """Overlay weighted histograms; the ratio panel divides every series by the first one.
-
-    series: list of (values, weights, style dict, draw_as_points).
-    fit_range: if set, fit each series with a DSCB in this window, draw the fit and print its mu and sigma.
-    sigma_eff_band: if True, print each series' sigma_eff (unbinned, all values, as in the summary tables) and draw
-    vertical lines at the edges of its narrowest 68.3% interval.
-    Returns the list of fit results (fit_dscb output, one per series; empty if fit_range is None)."""
     plt.style.use(hep.style.CMS)
     fig, (ax, rax) = get_canvas(draw_ratio=True)
     hists, fits = [], []
@@ -309,6 +358,8 @@ def overlay(
 
     for values, w, style, points in series:
         h, e = whist(values, w, edges, density=density)
+        if per_gev and not density:
+            h, e = h / np.diff(edges), e / np.diff(edges)
         hists.append((h, e))
         if points:
             centers = 0.5 * (edges[1:] + edges[:-1])
@@ -355,7 +406,7 @@ def overlay(
     rax.set_xlabel(xlabel)
     ax.set_xlim(edges[0], edges[-1])
     rax.set_xlim(edges[0], edges[-1])
-    ax.set_ylabel("Normalized to unit area" if density else "Events / bin")
+    ax.set_ylabel("Normalized to unit area" if density else ("Events / GeV" if per_gev else "Events / bin"))
     if logy:
         ax.set_yscale("log")
     for x in vlines:
@@ -398,15 +449,20 @@ def fraction2d(x, y, w, passed, xbins, ybins, xlabel, ylabel, zlabel, outdir, na
     return pct
 
 
-def hist2d(x, y, w, xbins, ybins, xlabel, ylabel, outdir, name, era, lines=()):
+def hist2d(x, y, w, xbins, ybins, xlabel, ylabel, outdir, name, era, lines=(), is_data=False, logz=False):
     plt.style.use(hep.style.CMS)
     fig, ax = get_canvas()
     h, xe, ye = np.histogram2d(x, y, bins=(xbins, ybins), weights=w)
-    hep.hist2dplot(h, xe, ye, ax=ax, cmap="viridis", cbarextend=False, flow=None)
+    norm = None
+    if logz and np.any(h > 0):
+        from matplotlib.colors import LogNorm
+
+        norm = LogNorm(vmin=h[h > 0].min(), vmax=h.max())
+    hep.hist2dplot(h, xe, ye, ax=ax, cmap="viridis", cbarextend=False, flow=None, norm=norm)
     for kind, value in lines:
         (ax.axvline if kind == "x" else ax.axhline)(value, color="white", ls="--", lw=1.2)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    cms_label(ax, era, False)
+    cms_label(ax, era, is_data)
     save_figure(fig, outdir, name)
     plt.close(fig)

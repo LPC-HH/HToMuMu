@@ -107,6 +107,10 @@ $(JERC_OBJECTS): %.o: $(SRC)/%.cc $(LIB)/%.h
 
 HmmAnalyzer.o: $(LIB)/JecApplication.h $(LIB)/JecConfigReader.h $(LIB)/JvmApplication.h $(LIB)/JvmConfigReader.h
 
+# Header-only dependencies (included via lib/HmmAnalyzer.h and lib/CreateTuple.h)
+HmmAnalyzer.o: $(LIB)/DYStitching.h $(LIB)/ZptReweight.h
+CreateTuple.o: $(LIB)/DYStitching.h $(LIB)/ZptReweight.h
+
 # Special rule for SkimTuplesggH.o without a header file
 $(SKIM_ggH_OBJECTS): %.o: $(SRC)/%.cc
 	@echo "Compiling $<..."

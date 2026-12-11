@@ -314,6 +314,7 @@ class HmmAnalyzer : public MainEvent {
     void WriteGenFilterInfo();
     void ComputeGenStitchingInfo(float &gen_mll, bool &pass_VBF_filter, float &lhe_mll, int &lhe_n_partons,
                                  float &gen_Vpt, float &gen_Vmass);
+    double GenBosonPt(int flavour, const TLorentzVector &hard_process_pair);
     Long64_t LoadTree(Long64_t entry);
     void getPileupHistograms();
     float getPileupWeight(int);
@@ -399,6 +400,9 @@ class HmmAnalyzer : public MainEvent {
     TH1D *h_nNoExtraMuon = new TH1D("h_nNoExtraMuon", "h_nNoExtraMuon", 1, 0, 1);
     TH1D *h_nNoExtraElectron = new TH1D("h_nNoExtraElectron", "h_nNoExtraElectron", 1, 0, 1);
     TH1D *h_nTriggerMatch = new TH1D("h_nTriggerMatch", "h_nTriggerMatch", 1, 0, 1);
+    // Selection yield with FSR-subtracted vs bare muon isolation (after trigger match + mass window),
+    // weighted genWeight*puWeight (MC). Bins: pass both / FSR isolation only / bare isolation only.
+    TH1D *h_isoFSRvsBare = new TH1D("h_isoFSRvsBare", "h_isoFSRvsBare;;weighted events", 3, 0, 3);
     TH1D *h_nInMassRegion = new TH1D("h_nInMassRegion", "h_nInMassRegion", 1, 0, 1);
     TH1D *h_nBjetRejection = new TH1D("h_nBjetRejection", "h_nBjetRejection", 1, 0, 1);
     TH1D *h_nInZPeak= new TH1D("h_nInZPeak", "h_nInZPeak", 1, 0, 1);
@@ -551,8 +555,12 @@ class HmmAnalyzer : public MainEvent {
     float t_mu2_bsConstrainedPt, t_mu2_bsConstrainedEta, t_mu2_bsConstrainedPhi, t_mu2_bsConstrainedMass;
     float t_mu1_fsrPhoton_pt, t_mu1_fsrPhoton_dR;  // chosen photon (FLOAT_NULL_VALUE if none)
     float t_mu2_fsrPhoton_pt, t_mu2_fsrPhoton_dR;  // chosen photon (FLOAT_NULL_VALUE if none)
-    float t_mu1_pfRelIso04_all_FSR;  // pfRelIso04_all with the chosen photon removed (stored only, not used in selection)
-    float t_mu2_pfRelIso04_all_FSR;  // pfRelIso04_all with the chosen photon removed (stored only, not used in selection)
+    float t_mu1_pfRelIso04_all_FSR;  // pfRelIso04_all with the chosen FSR photon removed (used in the selection)
+    float t_mu2_pfRelIso04_all_FSR;  // pfRelIso04_all with the chosen FSR photon removed (used in the selection)
+    float t_mu1_pfRelIso04_all;      // bare NanoAOD pfRelIso04_all of mu1, for comparison with the _FSR one
+    float t_mu2_pfRelIso04_all;      // bare NanoAOD pfRelIso04_all of mu2
+    bool t_pass_bareIso;      // the event also passes the selection with the bare isolation
+    bool t_bareIso_samePair;  // ... and the bare-isolation selection picks the same (mu1, mu2) pair
     int t_diMuon_nFSR;
 
     std::vector<float> *t_SubJet_btagCMVA;
@@ -682,8 +690,9 @@ class HmmAnalyzer : public MainEvent {
     float t_gen_mll; /**< mass of the two hard-process gen muons */
     float t_LHE_mll; /**< mass of the two LHE muons (FLOAT_NULL_VALUE if not a mumu event or no LHE info) */
     int t_LHE_NpNLO; /**< Born parton multiplicity of the FxFx samples (INT_NULL_VALUE if no LHE info) */
-    float t_gen_Vpt;    /**< pT of the hard-process opposite-sign same-flavour lepton pair (any flavour) */
-    float t_gen_Vmass;  /**< mass of the same pair */
+    float t_gen_Vpt;    /**< qT of the DY boson after the ISR recoil (HmmAnalyzer::GenBosonPt): last Z copy, else the
+                             dressed final-state hard-process lepton pair */
+    float t_gen_Vmass;  /**< Born mass of the hard-process opposite-sign same-flavour lepton pair (any flavour) */
     float t_zpt_weight; /**< DY qT reweighting (lib/ZptReweight.h), not renormalized; 1 if no gen boson. CreateTuple
                              applies it to the DY only */
 
@@ -1131,6 +1140,7 @@ HmmAnalyzer::~HmmAnalyzer() {
     h_nNoExtraMuon->Write();
     h_nNoExtraElectron->Write();
     h_nTriggerMatch->Write();
+    h_isoFSRvsBare->Write();
     h_nInMassRegion->Write();
     h_nBjetRejection->Write();
     h_nInZPeak->Write();
@@ -1247,6 +1257,10 @@ void HmmAnalyzer::clearTreeVectors() {
     t_mu2_fsrPhoton_pt = FLOAT_NULL_VALUE;
     t_mu2_fsrPhoton_dR = FLOAT_NULL_VALUE;
     t_mu2_pfRelIso04_all_FSR = FLOAT_NULL_VALUE;
+    t_mu1_pfRelIso04_all = FLOAT_NULL_VALUE;
+    t_mu2_pfRelIso04_all = FLOAT_NULL_VALUE;
+    t_pass_bareIso = false;
+    t_bareIso_samePair = false;
     t_diMuon_nFSR = 0;
     
     t_Mu_EffTRIG_DATA->clear();
@@ -1731,6 +1745,10 @@ void HmmAnalyzer::BookTreeBranches() {
     tree->Branch("t_mu2_fsrPhoton_pt", &t_mu2_fsrPhoton_pt, "t_mu2_fsrPhoton_pt/F");
     tree->Branch("t_mu2_fsrPhoton_dR", &t_mu2_fsrPhoton_dR, "t_mu2_fsrPhoton_dR/F");
     tree->Branch("t_mu2_pfRelIso04_all_FSR", &t_mu2_pfRelIso04_all_FSR, "t_mu2_pfRelIso04_all_FSR/F");
+    tree->Branch("t_mu1_pfRelIso04_all", &t_mu1_pfRelIso04_all, "t_mu1_pfRelIso04_all/F");
+    tree->Branch("t_mu2_pfRelIso04_all", &t_mu2_pfRelIso04_all, "t_mu2_pfRelIso04_all/F");
+    tree->Branch("t_pass_bareIso", &t_pass_bareIso, "t_pass_bareIso/O");
+    tree->Branch("t_bareIso_samePair", &t_bareIso_samePair, "t_bareIso_samePair/O");
     tree->Branch("t_diMuon_nFSR", &t_diMuon_nFSR, "t_diMuon_nFSR/I");
 
     t_SubJet_btagCMVA = new std::vector<float>();
