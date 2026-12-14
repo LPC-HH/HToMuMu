@@ -1,4 +1,9 @@
-from utils.sim_vs_data import draw_data_and_simul_and_ratio
+from utils.sim_vs_data import (
+    JET_BINS,
+    draw_data_and_simul_and_ratio,
+    fill_histograms,
+    read_plot_histograms,
+)
 import sys
 from pathlib import Path
 
@@ -16,10 +21,14 @@ for variant_flag in ("-v", "--variant"):
         dir_suffix = variant_dir_suffix(sys.argv[i + 1])
         del sys.argv[i:i + 2]
 
+split_by_jets = "-jets" in sys.argv
+if split_by_jets:
+    sys.argv.remove("-jets")
+
 production_channel = ""
 bdt_subset = ""
 use_categories = False
-version = "2.4.2"
+version = "3.0.0"
 
 if len(sys.argv) >= 2:
     production_channel = sys.argv[1]
@@ -179,9 +188,9 @@ variables = [
     #"HT_pt10",
 ]
 
-variables = ["leading_jet_eta", "subleading_jet_eta", "diMuon_bsConstrainedMass"]
-variables = [f"BDT_{production_channel}"]
-variables = ["leading_jet_eta", "leading_jet_pt"]
+# variables = ["leading_jet_eta", "subleading_jet_eta", "diMuon_bsConstrainedMass"]
+# variables = [f"BDT_{production_channel}"]
+# variables = ["leading_jet_eta", "leading_jet_pt"]
 
 # eras = ["2022EE", "2022", "2023", "2023BPix", "2024"]#, "2025"]
 # eras = ["2025","2024", "Combined"]
@@ -207,22 +216,50 @@ for era in eras:
             )
         except KeyError:
             print("No BDT category boundaries found for " + production_channel + dir_suffix + ", not drawing them")
-    for variable in variables:
-        print(production_channel)
-        draw_data_and_simul_and_ratio(
-            variable,
-            era,
-            background_sources,
-            signal_sources,
-            True,
-            production_channel,
-            bdt_cuts,
-            bdt_subset,
-            bdt_dir_suffix=dir_suffix,
-            jet_pT_study=False,
+    groups = {}
+    histograms_by_jet_bin = {}
+    for jet_bin in (JET_BINS if split_by_jets else (None,)):
+        plot_variables = variables
+        if jet_bin is not None:
+            plot_variables = list(dict.fromkeys([*variables, bdt_mass_variable]))
+        if jet_bin == "0jets":
+            plot_variables = [
+                variable for variable in plot_variables
+                if not variable.startswith(("leading_jet_", "subleading_jet_"))
+            ]
+        elif jet_bin == "1jet":
+            plot_variables = [
+                variable for variable in plot_variables
+                if not variable.startswith("subleading_jet_")
+            ]
+
+        histograms_by_jet_bin[jet_bin] = read_plot_histograms(
+            plot_variables, era, background_sources, signal_sources, True,
+            production_channel, bdt_cuts, bdt_subset, bdt_dir_suffix=dir_suffix,
             version=version,
-            category_boundaries=category_boundaries if variable.startswith("BDT_") else None,
+            jet_bin=jet_bin,
+            groups=groups,
         )
+    fill_histograms(groups)
+    for jet_bin, histograms in histograms_by_jet_bin.items():
+        for variable, variable_histograms in histograms.items():
+            print(production_channel)
+            draw_data_and_simul_and_ratio(
+                variable,
+                era,
+                background_sources,
+                signal_sources,
+                True,
+                production_channel,
+                bdt_cuts,
+                bdt_subset,
+                bdt_dir_suffix=dir_suffix,
+                jet_pT_study=False,
+                version=version,
+                category_boundaries=category_boundaries if variable.startswith("BDT_") else None,
+                histograms=variable_histograms,
+                jet_bin=jet_bin,
+            )
 
     # draw_data_and_simul_and_ratio("PV", era, background_sources, signal_sources)
     # draw_data_and_simul_and_ratio("rho", era, background_sources, signal_sources)

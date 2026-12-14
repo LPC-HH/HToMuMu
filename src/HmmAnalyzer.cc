@@ -599,8 +599,12 @@ void HmmAnalyzer::EventLoop() {
         // Muon selection, evaluated with two isolation definitions:
         //   FSR  : mu_iso_sel (FSR-subtracted, bare in sync mode) -> the selection the event flow uses
         //   bare : Muon_pfRelIso04_all                              -> shadow selection, for the yield comparison
-        // The extra-muon veto always uses the bare isolation (user's decision 2026-12-09).
+        // The isolation enters the pair cuts (iso < 0.25, and iso < 0.15 for the 2024+ low-pT tight muons).
+        // Non-sync: no >= 2 valid-muon precheck; extra-muon veto on miniPFRelIso_all (independent of the FSR
+        // isolation). Sync keeps the original definitions (bare isolation, "more than 2 valid muons" veto).
         // ------------------------------------------------------------------------------------------------
+        // 2024+: a selected muon below 30 GeV (FSR-dressed pT) must be tight ID with iso < 0.15
+        const bool use_low_pt_tight_muons = (year == "2024" || year == "2025" || year == "2026");
         const std::vector<float> mu_iso_bare(Muon_pfRelIso04_all, Muon_pfRelIso04_all + nMuon);
         auto isValidMuon = [&](int i, const std::vector<float> &iso) {
             if (!ifSync)
@@ -610,11 +614,11 @@ void HmmAnalyzer::EventLoop() {
                    iso[i] < 0.25 && fabs(Muon_eta[i]) < 2.4;
         };
         struct MuonSelection {
-            int n_valid = 0;     // valid muons with the selection's isolation (>= 2 precheck)
+            int n_valid = 0;     // valid muons with the selection's isolation (>= 2 precheck, sync only)
             int mu1 = INT_NULL_VALUE;
             int mu2 = INT_NULL_VALUE;
             bool two = false;    // a pair was found
-            bool extra = false;  // extra-muon veto fires (bare isolation)
+            bool extra = false;  // extra-muon veto fires
         };
         // Pair selection, ranking and mu1/mu2 ordering use the FSR-dressed pT
         auto selectMuons = [&](const std::vector<float> &iso) {
@@ -622,15 +626,18 @@ void HmmAnalyzer::EventLoop() {
             for (int i = 0; i < nMuon; i++)
                 if (isValidMuon(i, iso))
                     sel.n_valid++;
-            if (sel.n_valid < 2)
+            if (ifSync && sel.n_valid < 2)
                 return sel;
             float best_pair_pt_sum = -1.0;
             for (int muon_index_1 = 0; muon_index_1 < nMuon; muon_index_1++) {
                 if (!(Muon_isGlobal[muon_index_1] &&
-                      mu_pt_fsr[muon_index_1] > muon_pt_cut.at(yearst) &&
+                      mu_pt_fsr[muon_index_1] > 20. &&
                       Muon_mediumId[muon_index_1] &&
                       fabs(Muon_eta[muon_index_1]) < 2.4 &&
                       iso[muon_index_1] < 0.25))
+                    continue;
+                if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_1] < 30. &&
+                    !(Muon_tightId[muon_index_1] && iso[muon_index_1] < 0.15))
                     continue;
                 for (int muon_index_2 = muon_index_1 + 1; muon_index_2 < nMuon; muon_index_2++) {
                     if (!(Muon_isGlobal[muon_index_2] &&
@@ -639,6 +646,13 @@ void HmmAnalyzer::EventLoop() {
                           Muon_mediumId[muon_index_2] &&
                           fabs(Muon_eta[muon_index_2]) < 2.4 &&
                           iso[muon_index_2] < 0.25))
+                        continue;
+                    if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_2] < 30. &&
+                        !(Muon_tightId[muon_index_2] && iso[muon_index_2] < 0.15))
+                        continue;
+                    // At least one muon above the trigger threshold (bare corrected pT)
+                    if (!(mu_pt_corr[muon_index_1] > muon_pt_cut.at(yearst) ||
+                          mu_pt_corr[muon_index_2] > muon_pt_cut.at(yearst)))
                         continue;
                     const float pair_pt_sum = mu_pt_fsr[muon_index_1] + mu_pt_fsr[muon_index_2];
                     if (pair_pt_sum > best_pair_pt_sum) {
@@ -665,10 +679,12 @@ void HmmAnalyzer::EventLoop() {
                         n_valid_bare++;
                 sel.extra = n_valid_bare > 2;
             } else {
-                // Any muon other than the selected pair that is valid with the bare isolation. Equivalent to the
-                // old "n_valid > 2" when the isolations agree (the pair muons always pass the valid-muon cuts).
+                // Any muon other than the selected pair passing the veto definition (miniPFRelIso_all, so the
+                // same for both isolation definitions)
                 for (int i = 0; i < nMuon; i++)
-                    if (i != sel.mu1 && i != sel.mu2 && isValidMuon(i, mu_iso_bare))
+                    if (i != sel.mu1 && i != sel.mu2 && mu_pt_fsr[i] > 10 && fabs(Muon_eta[i]) < 2.4 &&
+                        (Muon_isGlobal[i] || Muon_isTracker[i]) && Muon_mediumId[i] &&
+                        Muon_miniPFRelIso_all[i] < 0.4)
                         sel.extra = true;
             }
             return sel;
@@ -676,9 +692,12 @@ void HmmAnalyzer::EventLoop() {
 
         // Extra-electron veto (does not depend on the muon isolation)
         auto isVetoElectron = [&](int i) {
-            if (!ifSync)
-                return !(fabs(Electron_eta[i]) > 2.5 || Electron_pt[i] < 10.0 || fabs(Electron_dz[i]) > 1.0 ||
-                         fabs(Electron_dxy[i]) > 0.5 || !Electron_mvaIso_WP90[i]);
+            if (!ifSync) {
+                const float abs_eta_sc = fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+                return Electron_pt[i] > 10.0 && fabs(Electron_eta[i]) < 2.5 &&
+                       Electron_miniPFRelIso_all[i] < 0.4 && Electron_mvaIso_WP80[i] &&
+                       (abs_eta_sc < 1.4442 || abs_eta_sc > 1.566);
+            }
             return !(fabs(Electron_eta[i]) > 2.5 || Electron_pt[i] < 20.0 || !Electron_mvaIso_WP90[i]);
         };
         bool has_extra_electron = false;
@@ -692,7 +711,8 @@ void HmmAnalyzer::EventLoop() {
             bool mu2 = false;
             int index = INT_NULL_VALUE;  // 1 or 2: last muon matched in the trigger-object loop
         };
-        auto trigMatch = [&](const std::vector<float> &iso, int imu1, int imu2) {
+        // No ID/isolation requirement here: the 2024+ tight requirement is in the pair selection
+        auto trigMatch = [&](int imu1, int imu2) {
             TrigMatch tm;
             for (int trigger_index = 0; trigger_index < nTrigObj; trigger_index++) {
                 const ULong64_t filter_bits = triggerObjectFilterBits(trigger_index);
@@ -701,8 +721,7 @@ void HmmAnalyzer::EventLoop() {
                 if (!tm.mu1) {
                     const float dR_TrigObj = DeltaR(Muon_eta[imu1], Muon_phi[imu1],
                                                     TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                    if (dR_TrigObj < 0.1 && Muon_tightId[imu1] && iso[imu1] < 0.15 &&
-                        mu_pt_corr[imu1] > muon_pt_cut.at(yearst)) {
+                    if (dR_TrigObj < 0.1 && mu_pt_corr[imu1] > muon_pt_cut.at(yearst)) {
                         tm.index = 1;
                         tm.mu1 = true;
                     }
@@ -710,8 +729,7 @@ void HmmAnalyzer::EventLoop() {
                 if (!tm.mu2) {
                     const float dR_TrigObj = DeltaR(Muon_eta[imu2], Muon_phi[imu2],
                                                     TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                    if (mu_pt_corr[imu2] > muon_pt_cut.at(yearst) && Muon_tightId[imu2] &&
-                        iso[imu2] < 0.15 && dR_TrigObj < 0.1) {
+                    if (mu_pt_corr[imu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
                         tm.index = 2;
                         tm.mu2 = true;
                     }
@@ -736,14 +754,14 @@ void HmmAnalyzer::EventLoop() {
 
         const MuonSelection sel_fsr = selectMuons(mu_iso_sel);
         const MuonSelection sel_bare = selectMuons(mu_iso_bare);
-        auto passesSelection = [&](const MuonSelection &sel, const std::vector<float> &iso) {
+        auto passesSelection = [&](const MuonSelection &sel) {
             if (!sel.two || sel.extra || has_extra_electron)
                 return false;
-            const TrigMatch tm = trigMatch(iso, sel.mu1, sel.mu2);
+            const TrigMatch tm = trigMatch(sel.mu1, sel.mu2);
             return (tm.mu1 || tm.mu2) && inMassWindow(pairMasses(sel.mu1, sel.mu2).first);
         };
-        const bool pass_sel_fsr = passesSelection(sel_fsr, mu_iso_sel);
-        const bool pass_sel_bare = passesSelection(sel_bare, mu_iso_bare);
+        const bool pass_sel_fsr = passesSelection(sel_fsr);
+        const bool pass_sel_bare = passesSelection(sel_bare);
         t_pass_bareIso = pass_sel_bare;
         t_bareIso_samePair = pass_sel_bare && sel_bare.mu1 == sel_fsr.mu1 && sel_bare.mu2 == sel_fsr.mu2;
 
@@ -764,7 +782,7 @@ void HmmAnalyzer::EventLoop() {
         }
 
         n_valid_muons = sel_fsr.n_valid;
-        if(n_valid_muons < 2){
+        if (ifSync && n_valid_muons < 2) {
             continue;
         }
         index_mu1 = sel_fsr.mu1;
@@ -776,7 +794,7 @@ void HmmAnalyzer::EventLoop() {
         }
         h_nTwoMuons->Fill(0.5);
 
-        // Extra-muon veto (bare isolation, see selectMuons)
+        // Extra-muon veto (see selectMuons)
         if(sel_fsr.extra){
             continue;
         }
@@ -826,7 +844,7 @@ void HmmAnalyzer::EventLoop() {
 
         h_nNoExtraElectron->Fill(0.5);
     
-        const TrigMatch tm_fsr = trigMatch(mu_iso_sel, index_mu1, index_mu2);
+        const TrigMatch tm_fsr = trigMatch(index_mu1, index_mu2);
         const bool trig_match_mu1 = tm_fsr.mu1;
         const bool trig_match_mu2 = tm_fsr.mu2;
         if (tm_fsr.mu1 || tm_fsr.mu2)
@@ -913,41 +931,44 @@ void HmmAnalyzer::EventLoop() {
             }
 
             // Muon POG efficiencies/SFs are measured vs the bare muon pT
+            const bool use_tight_offline = !ifSync && use_low_pt_tight_muons &&
+                                           (i == index_mu1 || i == index_mu2) && mu_pt_fsr[i] < 30.;
+            const bool use_tight_trigger = use_tight_offline;
             t_Mu_EffTRIG_DATA->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_DATA_up->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG_up",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_DATA_down->push_back(corrector.give_eff(
                 "Muon_eff_DATAeff_TRIG_down",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
 
             t_Mu_EffTRIG_MC->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_MC_up->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG_up",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
             t_Mu_EffTRIG_MC_down->push_back(corrector.give_eff(
                 "Muon_eff_MCeff_TRIG_down",
-                mu_pt_corr[i], Muon_eta[i]));
+                mu_pt_corr[i], Muon_eta[i], use_tight_trigger));
 
 
 
-            t_Mu_EffSF_ID->push_back(corrector.give_eff("Muon_eff_SF_ID", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ID_up->push_back(corrector.give_eff("Muon_eff_SF_ID_up", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ID_down->push_back(corrector.give_eff("Muon_eff_SF_ID_down", mu_pt_corr[i], Muon_eta[i]));
+            t_Mu_EffSF_ID->push_back(corrector.give_eff("Muon_eff_SF_ID", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ID_up->push_back(corrector.give_eff("Muon_eff_SF_ID_up", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ID_down->push_back(corrector.give_eff("Muon_eff_SF_ID_down", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
 
             
-            t_Mu_EffSF_ISO->push_back(corrector.give_eff("Muon_eff_SF_ISO", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ISO_up->push_back(corrector.give_eff("Muon_eff_SF_ISO_up", mu_pt_corr[i], Muon_eta[i]));
-            t_Mu_EffSF_ISO_down->push_back(corrector.give_eff("Muon_eff_SF_ISO_down", mu_pt_corr[i], Muon_eta[i]));
+            t_Mu_EffSF_ISO->push_back(corrector.give_eff("Muon_eff_SF_ISO", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ISO_up->push_back(corrector.give_eff("Muon_eff_SF_ISO_up", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
+            t_Mu_EffSF_ISO_down->push_back(corrector.give_eff("Muon_eff_SF_ISO_down", mu_pt_corr[i], Muon_eta[i], use_tight_offline));
         }
 
 
