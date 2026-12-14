@@ -669,13 +669,13 @@ datasets_info = {
             "/DYto2Mu-2Jets_Bin-MLL-105to160_Fil-VBF_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     # Drell-Yan amc@NLO jet-binned (LHE_NpNLO = 0, 1, 2), MLL > 50: the whole mass range, stitched with
     # the 105-160 and VBF-filtered samples inside 105-160 (lib/DYStitching.h)
-    "DYto2Mu-2Jets_0J_Summer24": ["F", 2, "2024", "MC_background",
+    "DYto2Mu-2Jets_0J_Summer24": ["F", 1, "2024", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM"],
     "DYto2Mu-2Jets_0J_Summer24_ext1": ["F", 2, "2024", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],
     "DYto2Mu-2Jets_0J_Summer24_ext2": ["F", 2, "2024", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM"],
-    "DYto2Mu-2Jets_1J_Summer24": ["F", 2, "2024", "MC_background",
+    "DYto2Mu-2Jets_1J_Summer24": ["F", 1, "2024", "MC_background",
             "/DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v1/NANOAODSIM"],
     "DYto2Mu-2Jets_1J_Summer24_ext1": ["F", 2, "2024", "MC_background",
             "/DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],
@@ -796,13 +796,13 @@ datasets_info = {
             "/DYto2Mu-2Jets_Bin-MLL-105to160_Fil-VBF_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"],
     # Drell-Yan amc@NLO jet-binned (LHE_NpNLO = 0, 1, 2), MLL > 50: the whole mass range, stitched with
     # the 105-160 and VBF-filtered samples inside 105-160 (lib/DYStitching.h)
-    "DYto2Mu-2Jets_0J_Summer25": ["F", 2, "2025", "MC_background",
+    "DYto2Mu-2Jets_0J_Summer25": ["F", 1, "2025", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM"],
     "DYto2Mu-2Jets_0J_Summer25_ext1": ["F", 2, "2025", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],
     "DYto2Mu-2Jets_0J_Summer25_ext2": ["F", 2, "2025", "MC_background",
             "/DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM"],
-    "DYto2Mu-2Jets_1J_Summer25": ["F", 2, "2025", "MC_background",
+    "DYto2Mu-2Jets_1J_Summer25": ["F", 1, "2025", "MC_background",
             "/DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v1/NANOAODSIM"],
     "DYto2Mu-2Jets_1J_Summer25_ext1": ["F", 2, "2025", "MC_background",
             "/DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"],

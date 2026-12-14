@@ -89,10 +89,63 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
+double HmmAnalyzer::GenBosonPt(int flavour, const TLorentzVector &hard_process_pair) {
+    // qT of the boson after the ISR recoil, before FSR, for the Z pT reweighting. The isHardProcess leptons are the copies
+    // from before the parton shower: when Pythia writes no Z (off-shell, m above ~128 GeV, i.e. most of the 106-160 GeV
+    // region) their pair keeps the LHE qT, which is 0 for a Born event. So:
+    //  1. the last copy of the Z when there is one: exactly the recoiled pre-FSR boson;
+    //  2. else the final-state hard-process lepton pair, dressed with the photons within dR < 0.1 (taus: their last
+    //     copy, undressed). NanoAOD keeps no fromHardProcess FSR photons and prunes the intermediate (status 44/51/52)
+    //     lepton copies, so the pre-FSR pair cannot be rebuilt exactly; the median agrees with case 1 to 0.05 GeV.
+    for (int i = 0; i < nGenPart; i++) {
+        const bool isLastCopy = GenPart_statusFlags[i] & (1 << 13);
+        if (abs(GenPart_pdgId[i]) == 23 && isLastCopy)
+            return GenPart_pt[i];
+    }
+
+    const int pdgId = 11 + 2 * flavour;
+    TLorentzVector lepton, minus, plus;
+    bool foundMinus = false, foundPlus = false;
+    for (int i = 0; i < nGenPart; i++) {
+        const bool fromHardProcess = GenPart_statusFlags[i] & (1 << 8);
+        const bool isLastCopy = GenPart_statusFlags[i] & (1 << 13);
+        if (!fromHardProcess || !isLastCopy)
+            continue;
+        if (GenPart_pdgId[i] == pdgId && !foundMinus) {
+            minus.SetPtEtaPhiM(GenPart_pt[i], GenPart_eta[i], GenPart_phi[i], GenPart_mass[i]);
+            foundMinus = true;
+        } else if (GenPart_pdgId[i] == -pdgId && !foundPlus) {
+            plus.SetPtEtaPhiM(GenPart_pt[i], GenPart_eta[i], GenPart_phi[i], GenPart_mass[i]);
+            foundPlus = true;
+        }
+    }
+    if (!foundMinus || !foundPlus)
+        return hard_process_pair.Pt();
+
+    TLorentzVector dressed = minus + plus;
+    if (pdgId != 15) {
+        TLorentzVector photon;
+        for (int i = 0; i < nGenPart; i++) {
+            if (GenPart_pdgId[i] != 22 || GenPart_status[i] != 1)
+                continue;
+            if (DeltaR(GenPart_eta[i], GenPart_phi[i], minus.Eta(), minus.Phi()) < 0.1 ||
+                DeltaR(GenPart_eta[i], GenPart_phi[i], plus.Eta(), plus.Phi()) < 0.1) {
+                photon.SetPtEtaPhiM(GenPart_pt[i], GenPart_eta[i], GenPart_phi[i], 0.);
+                dressed += photon;
+            }
+        }
+    }
+    return dressed.Pt();
+}
+
 void HmmAnalyzer::ComputeGenStitchingInfo(float &gen_mll, bool &pass_VBF_filter, float &lhe_mll,
-                                          int &lhe_n_partons) {
+                                          int &lhe_n_partons, float &gen_Vpt, float &gen_Vmass) {
     // pass_VBF_filter: emulation of VBFGenJetFilter with leadJetsNoLepMass
+    // gen_Vpt / gen_Vmass: the hard-process opposite-sign same-flavour lepton pair of any flavour (the Z/gamma* of
+    // DY, also for its ee and tautau events), for the Z pT reweighting (lib/ZptReweight.h)
     gen_mll = FLOAT_NULL_VALUE;
+    gen_Vpt = FLOAT_NULL_VALUE;
+    gen_Vmass = FLOAT_NULL_VALUE;
     pass_VBF_filter = false;
     lhe_mll = FLOAT_NULL_VALUE;
     lhe_n_partons = INT_NULL_VALUE;
@@ -121,6 +174,10 @@ void HmmAnalyzer::ComputeGenStitchingInfo(float &gen_mll, bool &pass_VBF_filter,
     TLorentzVector lepVec, muPlus, muMinus;
     bool foundMuPlus = false;
     bool foundMuMinus = false;
+    // first hard-process lepton / anti-lepton per flavour, index 0/1/2 = e/mu/tau
+    TLorentzVector lepMinus[3], lepPlus[3];
+    bool foundLepMinus[3] = {false, false, false};
+    bool foundLepPlus[3] = {false, false, false};
     for (int i = 0; i < nGenPart; i++) {
         int absPdgId = abs(GenPart_pdgId[i]);
         bool isHardProcess = GenPart_statusFlags[i] & (1 << 7);
@@ -135,9 +192,26 @@ void HmmAnalyzer::ComputeGenStitchingInfo(float &gen_mll, bool &pass_VBF_filter,
             muMinus = lepVec;
             foundMuMinus = true;
         }
+        const int flavour = (absPdgId - 11) / 2;
+        if (GenPart_pdgId[i] > 0 && !foundLepMinus[flavour]) {
+            lepMinus[flavour] = lepVec;
+            foundLepMinus[flavour] = true;
+        } else if (GenPart_pdgId[i] < 0 && !foundLepPlus[flavour]) {
+            lepPlus[flavour] = lepVec;
+            foundLepPlus[flavour] = true;
+        }
     }
     if (foundMuPlus && foundMuMinus)
         gen_mll = (muPlus + muMinus).M();
+    for (int flavour : {1, 0, 2}) {  // mu first, then e, then tau
+        if (foundLepMinus[flavour] && foundLepPlus[flavour]) {
+            const TLorentzVector boson = lepMinus[flavour] + lepPlus[flavour];
+            // Born mass: the boost from the ISR recoil leaves it unchanged
+            gen_Vmass = boson.M();
+            gen_Vpt = GenBosonPt(flavour, boson);
+            break;
+        }
+    }
 
     std::vector<TLorentzVector> filteredGenJets;
     TLorentzVector jetVec;
@@ -158,6 +232,10 @@ void HmmAnalyzer::ComputeGenStitchingInfo(float &gen_mll, bool &pass_VBF_filter,
 }
 
 void HmmAnalyzer::EventLoop() {
+    h_isoFSRvsBare->Sumw2();
+    h_isoFSRvsBare->GetXaxis()->SetBinLabel(1, "both");
+    h_isoFSRvsBare->GetXaxis()->SetBinLabel(2, "FSR iso only");
+    h_isoFSRvsBare->GetXaxis()->SetBinLabel(3, "bare iso only");
 
     if (fChain == 0)
         return;
@@ -309,8 +387,15 @@ void HmmAnalyzer::EventLoop() {
 
             // Before any selection, so the stitching sums cover all generated events
             bool pass_VBF_filter;
-            ComputeGenStitchingInfo(t_gen_mll, pass_VBF_filter, t_LHE_mll, t_LHE_NpNLO);
+            ComputeGenStitchingInfo(t_gen_mll, pass_VBF_filter, t_LHE_mll, t_LHE_NpNLO, t_gen_Vpt, t_gen_Vmass);
             t_pass_VBF_filter = pass_VBF_filter;
+            // Z pT reweighting: evaluated for every MC event (CreateTuple applies it to the DY only); the sums per
+            // region over all generated events give its shape-only renormalization
+            const double zpt_weight = zpt_reweighter->Weight(t_gen_Vpt, t_gen_Vmass);
+            t_zpt_weight = zpt_weight;
+            const int zpt_region = zpt_rw::Region(t_gen_Vmass);
+            h_sumOfgw_zptRegion->Fill(zpt_region + 0.5, genWeight);
+            h_sumOfgw_zptRegion_rw->Fill(zpt_region + 0.5, genWeight * zpt_weight);
             float stitch_mll = has_LHE_info ? t_LHE_mll : t_gen_mll;
             h_sumOfgw_genMll->Fill(stitch_mll, genWeight);
             if (t_pass_VBF_filter)
@@ -440,6 +525,13 @@ void HmmAnalyzer::EventLoop() {
         std::vector<int> mu_fsr_idx(nMuon, -1);
         std::vector<ROOT::Math::PtEtaPhiMVector> mu_p4_fsr(nMuon);  // dressed (muon + photon) four-vector
         std::vector<float> mu_pt_fsr(nMuon, FLOAT_NULL_VALUE);
+        // pfRelIso04_all with the chosen FSR photon removed (group definition):
+        //   I_rel^FSR = max(0, I_rel,04^raw * pT_mu^raw - pT_gamma) / pT_mu^ScaRe
+        // pT_mu^raw = Muon_bsConstrainedPt (uncorrected BSC pT), pT_mu^ScaRe = mu_pt_corr (BSC + ScaRe).
+        // Muons without a selected FSR photon inside the veto/iso cone annulus keep the bare NanoAOD isolation.
+        std::vector<float> mu_iso_fsr(nMuon, FLOAT_NULL_VALUE);
+        // Isolation used in the selection: FSR-subtracted, except sync mode keeps the bare NanoAOD value
+        std::vector<float> mu_iso_sel(nMuon, FLOAT_NULL_VALUE);
 
         for (int i = 0; i < nMuon; i++) {
             const float pt_raw = Muon_bsConstrainedPt[i];
@@ -491,100 +583,219 @@ void HmmAnalyzer::EventLoop() {
             }
             mu_pt_fsr[i] = mu_p4_fsr[i].Pt();
 
-            if(ifSync && pt_raw > 20 && Muon_isGlobal[i] &&
-                Muon_mediumId[i] && Muon_pfRelIso04_all[i] < 0.25 &&
-                fabs(Muon_eta[i]) < 2.4){
-                n_valid_muons++;
+            {
+                const int j = mu_fsr_idx[i];
+                const bool photon_in_cone = j >= 0 && fsr_dR[j] > FSR_MUON_ISO_VETO_DR &&
+                                            fsr_dR[j] < FSR_MUON_ISO_CONE_DR;
+                mu_iso_fsr[i] = (photon_in_cone && pt_corr > 0)
+                    ? std::max(0.f, Muon_pfRelIso04_all[i] * pt_raw - FsrPhoton_pt[j]) / pt_corr
+                    : Muon_pfRelIso04_all[i];
+                mu_iso_sel[i] = ifSync ? Muon_pfRelIso04_all[i] : mu_iso_fsr[i];
+            }
+
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Muon selection, evaluated with two isolation definitions:
+        //   FSR  : mu_iso_sel (FSR-subtracted, bare in sync mode) -> the selection the event flow uses
+        //   bare : Muon_pfRelIso04_all                              -> shadow selection, for the yield comparison
+        // The isolation enters the pair cuts (iso < 0.25, and iso < 0.15 for the 2024+ low-pT tight muons).
+        // Non-sync: no >= 2 valid-muon precheck; extra-muon veto on miniPFRelIso_all (independent of the FSR
+        // isolation). Sync keeps the original definitions (bare isolation, "more than 2 valid muons" veto).
+        // ------------------------------------------------------------------------------------------------
+        // 2024+: a selected muon below 30 GeV (FSR-dressed pT) must be tight ID with iso < 0.15
+        const bool use_low_pt_tight_muons = (year == "2024" || year == "2025" || year == "2026");
+        const std::vector<float> mu_iso_bare(Muon_pfRelIso04_all, Muon_pfRelIso04_all + nMuon);
+        auto isValidMuon = [&](int i, const std::vector<float> &iso) {
+            if (!ifSync)
+                return mu_pt_fsr[i] > 10 && fabs(Muon_eta[i]) < 2.4 && Muon_isGlobal[i] &&
+                       iso[i] < 0.25 && Muon_looseId[i];
+            return Muon_bsConstrainedPt[i] > 20 && Muon_isGlobal[i] && Muon_mediumId[i] &&
+                   iso[i] < 0.25 && fabs(Muon_eta[i]) < 2.4;
+        };
+        struct MuonSelection {
+            int n_valid = 0;     // valid muons with the selection's isolation (>= 2 precheck, sync only)
+            int mu1 = INT_NULL_VALUE;
+            int mu2 = INT_NULL_VALUE;
+            bool two = false;    // a pair was found
+            bool extra = false;  // extra-muon veto fires
+        };
+        // Pair selection, ranking and mu1/mu2 ordering use the FSR-dressed pT
+        auto selectMuons = [&](const std::vector<float> &iso) {
+            MuonSelection sel;
+            for (int i = 0; i < nMuon; i++)
+                if (isValidMuon(i, iso))
+                    sel.n_valid++;
+            if (ifSync && sel.n_valid < 2)
+                return sel;
+            float best_pair_pt_sum = -1.0;
+            for (int muon_index_1 = 0; muon_index_1 < nMuon; muon_index_1++) {
+                if (!(Muon_isGlobal[muon_index_1] &&
+                      mu_pt_fsr[muon_index_1] > 20. &&
+                      Muon_mediumId[muon_index_1] &&
+                      fabs(Muon_eta[muon_index_1]) < 2.4 &&
+                      iso[muon_index_1] < 0.25))
+                    continue;
+                if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_1] < 30. &&
+                    !(Muon_tightId[muon_index_1] && iso[muon_index_1] < 0.15))
+                    continue;
+                for (int muon_index_2 = muon_index_1 + 1; muon_index_2 < nMuon; muon_index_2++) {
+                    if (!(Muon_isGlobal[muon_index_2] &&
+                          Muon_charge[muon_index_1] * Muon_charge[muon_index_2] == -1 &&
+                          mu_pt_fsr[muon_index_2] > 20. &&
+                          Muon_mediumId[muon_index_2] &&
+                          fabs(Muon_eta[muon_index_2]) < 2.4 &&
+                          iso[muon_index_2] < 0.25))
+                        continue;
+                    if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_2] < 30. &&
+                        !(Muon_tightId[muon_index_2] && iso[muon_index_2] < 0.15))
+                        continue;
+                    // At least one muon above the trigger threshold (bare corrected pT)
+                    if (!(mu_pt_corr[muon_index_1] > muon_pt_cut.at(yearst) ||
+                          mu_pt_corr[muon_index_2] > muon_pt_cut.at(yearst)))
+                        continue;
+                    const float pair_pt_sum = mu_pt_fsr[muon_index_1] + mu_pt_fsr[muon_index_2];
+                    if (pair_pt_sum > best_pair_pt_sum) {
+                        best_pair_pt_sum = pair_pt_sum;
+                        // Store the higher-pT muon as mu1
+                        if (mu_pt_fsr[muon_index_1] >= mu_pt_fsr[muon_index_2]) {
+                            sel.mu1 = muon_index_1;
+                            sel.mu2 = muon_index_2;
+                        } else {
+                            sel.mu1 = muon_index_2;
+                            sel.mu2 = muon_index_1;
+                        }
+                        sel.two = true;
+                    }
+                }
+            }
+            if (!sel.two)
+                return sel;
+            if (ifSync) {
+                // Sync keeps the original definition (identical isolations there): more than 2 valid muons
+                int n_valid_bare = 0;
+                for (int i = 0; i < nMuon; i++)
+                    if (isValidMuon(i, mu_iso_bare))
+                        n_valid_bare++;
+                sel.extra = n_valid_bare > 2;
+            } else {
+                // Any muon other than the selected pair passing the veto definition (miniPFRelIso_all, so the
+                // same for both isolation definitions)
+                for (int i = 0; i < nMuon; i++)
+                    if (i != sel.mu1 && i != sel.mu2 && mu_pt_fsr[i] > 10 && fabs(Muon_eta[i]) < 2.4 &&
+                        (Muon_isGlobal[i] || Muon_isTracker[i]) && Muon_mediumId[i] &&
+                        Muon_miniPFRelIso_all[i] < 0.4)
+                        sel.extra = true;
+            }
+            return sel;
+        };
+
+        // Extra-electron veto (does not depend on the muon isolation)
+        auto isVetoElectron = [&](int i) {
+            if (!ifSync) {
+                const float abs_eta_sc = fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+                return Electron_pt[i] > 10.0 && fabs(Electron_eta[i]) < 2.5 &&
+                       Electron_miniPFRelIso_all[i] < 0.4 && Electron_mvaIso_WP80[i] &&
+                       (abs_eta_sc < 1.4442 || abs_eta_sc > 1.566);
+            }
+            return !(fabs(Electron_eta[i]) > 2.5 || Electron_pt[i] < 20.0 || !Electron_mvaIso_WP90[i]);
+        };
+        bool has_extra_electron = false;
+        for (int i = 0; i < nElectron; i++)
+            if (isVetoElectron(i))
+                has_extra_electron = true;
+
+        // Trigger matching uses the bare corrected muon pT (the trigger fires on the muon track)
+        struct TrigMatch {
+            bool mu1 = false;
+            bool mu2 = false;
+            int index = INT_NULL_VALUE;  // 1 or 2: last muon matched in the trigger-object loop
+        };
+        // No ID/isolation requirement here: the 2024+ tight requirement is in the pair selection
+        auto trigMatch = [&](int imu1, int imu2) {
+            TrigMatch tm;
+            for (int trigger_index = 0; trigger_index < nTrigObj; trigger_index++) {
+                const ULong64_t filter_bits = triggerObjectFilterBits(trigger_index);
+                if (TrigObj_id[trigger_index] != 13 || !(filter_bits & 8))
+                    continue;
+                if (!tm.mu1) {
+                    const float dR_TrigObj = DeltaR(Muon_eta[imu1], Muon_phi[imu1],
+                                                    TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
+                    if (dR_TrigObj < 0.1 && mu_pt_corr[imu1] > muon_pt_cut.at(yearst)) {
+                        tm.index = 1;
+                        tm.mu1 = true;
+                    }
+                }
+                if (!tm.mu2) {
+                    const float dR_TrigObj = DeltaR(Muon_eta[imu2], Muon_phi[imu2],
+                                                    TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
+                    if (mu_pt_corr[imu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
+                        tm.index = 2;
+                        tm.mu2 = true;
+                    }
+                }
+            }
+            return tm;
+        };
+
+        // Analyzer mass window on the FSR-dressed dimuon mass (non-sync definition, as applied further down)
+        auto inMassWindow = [&](float m) {
+            if ((include_Z && include_H) || (!include_Z && !include_H))
+                return m >= 50 && m <= 180;
+            if (include_Z)
+                return m >= 76 && m <= 106;
+            return m >= 100 && m <= 180;
+        };
+        auto pairMasses = [&](int imu1, int imu2) {  // {FSR-dressed, bare (noFSR)} mass
+            const ROOT::Math::PtEtaPhiMVector b1(mu_pt_corr[imu1], Muon_eta[imu1], Muon_phi[imu1], MUON_MASS);
+            const ROOT::Math::PtEtaPhiMVector b2(mu_pt_corr[imu2], Muon_eta[imu2], Muon_phi[imu2], MUON_MASS);
+            return std::make_pair(float((mu_p4_fsr[imu1] + mu_p4_fsr[imu2]).M()), float((b1 + b2).M()));
+        };
+
+        const MuonSelection sel_fsr = selectMuons(mu_iso_sel);
+        const MuonSelection sel_bare = selectMuons(mu_iso_bare);
+        auto passesSelection = [&](const MuonSelection &sel) {
+            if (!sel.two || sel.extra || has_extra_electron)
+                return false;
+            const TrigMatch tm = trigMatch(sel.mu1, sel.mu2);
+            return (tm.mu1 || tm.mu2) && inMassWindow(pairMasses(sel.mu1, sel.mu2).first);
+        };
+        const bool pass_sel_fsr = passesSelection(sel_fsr);
+        const bool pass_sel_bare = passesSelection(sel_bare);
+        t_pass_bareIso = pass_sel_bare;
+        t_bareIso_samePair = pass_sel_bare && sel_bare.mu1 == sel_fsr.mu1 && sel_bare.mu2 == sel_fsr.mu2;
+
+        // Yield counter at the analyzer stage (muon selection + vetoes + trigger match + mass window):
+        // bin 1 pass both, bin 2 FSR isolation only, bin 3 bare isolation only. Weighted genWeight*puWeight (MC).
+        // Data blinding: an event is counted only if its pair's FSR and noFSR masses are outside 120-130 GeV.
+        if (!ifSync && (pass_sel_fsr || pass_sel_bare)) {
+            auto blinded = [&](const MuonSelection &sel) {
+                const auto m = pairMasses(sel.mu1, sel.mu2);
+                return (m.first > 120 && m.first < 130) || (m.second > 120 && m.second < 130);
+            };
+            const bool skip = is_data && ((pass_sel_fsr && blinded(sel_fsr)) || (pass_sel_bare && blinded(sel_bare)));
+            if (!skip) {
+                const double w = is_data ? 1.0 : double(genWeight) * puWeight;
+                const int bin = (pass_sel_fsr && pass_sel_bare) ? 1 : (pass_sel_fsr ? 2 : 3);
+                h_isoFSRvsBare->Fill(bin - 0.5, w);
             }
         }
 
+        n_valid_muons = sel_fsr.n_valid;
         if (ifSync && n_valid_muons < 2) {
             continue;
         }
-
-
-        const bool use_low_pt_tight_muons = (year == "2024" || year == "2025" || year == "2026");
-        // Pair selection, ranking and mu1/mu2 ordering use the FSR-dressed pT
-        float best_pair_pt_sum = -1.0;
-        // TODO par and iso calculation with/without FSR
-        for (int muon_index_1 = 0; muon_index_1 < nMuon; muon_index_1++) {
-
-            if (!(Muon_isGlobal[muon_index_1] &&
-                  mu_pt_fsr[muon_index_1] > 20. &&
-                  Muon_mediumId[muon_index_1] &&
-                  fabs(Muon_eta[muon_index_1]) < 2.4 &&
-                  Muon_pfRelIso04_all[muon_index_1] < 0.25))
-                continue;
-
-            if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_1] < 30. &&
-                !(Muon_tightId[muon_index_1] && Muon_pfRelIso04_all[muon_index_1] < 0.15))
-                continue;
-
-
-            for (int muon_index_2 = muon_index_1 + 1;
-                 muon_index_2 < nMuon;
-                 muon_index_2++) {
-
-                if (!(Muon_isGlobal[muon_index_2] &&
-                      Muon_charge[muon_index_1] * Muon_charge[muon_index_2] == -1 &&
-                      mu_pt_fsr[muon_index_2] > 20. &&
-                      Muon_mediumId[muon_index_2] &&
-                      fabs(Muon_eta[muon_index_2]) < 2.4 &&
-                      Muon_pfRelIso04_all[muon_index_2] < 0.25))
-                    continue;
-
-                if (use_low_pt_tight_muons && mu_pt_fsr[muon_index_2] < 30. &&
-                    !(Muon_tightId[muon_index_2] && Muon_pfRelIso04_all[muon_index_2] < 0.15))
-                    continue;
-
-                if (!(mu_pt_corr[muon_index_1] > muon_pt_cut.at(yearst) ||
-                      mu_pt_corr[muon_index_2] > muon_pt_cut.at(yearst)))
-                    continue;
-
-                float pair_pt_sum =
-                    mu_pt_fsr[muon_index_1] + mu_pt_fsr[muon_index_2];
-
-                if (pair_pt_sum > best_pair_pt_sum) { //is this how we want to sort muons?
-                    best_pair_pt_sum = pair_pt_sum;
-
-                    // Store the higher-pT muon as mu1
-                    if (mu_pt_fsr[muon_index_1] >= mu_pt_fsr[muon_index_2]) {
-                        index_mu1 = muon_index_1;
-                        index_mu2 = muon_index_2;
-                    } else {
-                        index_mu1 = muon_index_2;
-                        index_mu2 = muon_index_1;
-                    }
-
-                    two_valid_muons = true;
-                }
-            }
-        }
+        index_mu1 = sel_fsr.mu1;
+        index_mu2 = sel_fsr.mu2;
+        two_valid_muons = sel_fsr.two;
         //std::cout << "Checking 2 valid muons" << std::endl; 
         if(!two_valid_muons){
             continue;
         }
         h_nTwoMuons->Fill(0.5);
 
-        if (!ifSync){
-            int n_extra_muons = 0;
-            for (int i = 0; i < nMuon; i++) {
-                if (i == index_mu1 || i == index_mu2)
-                    continue;
-
-                if (mu_pt_fsr[i] > 10 &&
-                    fabs(Muon_eta[i]) < 2.4 &&
-                    (Muon_isGlobal[i] || Muon_isTracker[i]) &&
-                    Muon_mediumId[i] &&
-                    Muon_miniPFRelIso_all[i] < 0.4) {
-                    n_extra_muons++;
-                }
-            }
-            if (n_extra_muons > 0) {
-                continue;
-            }
-        }
-        else if(n_valid_muons > 2){
+        // Extra-muon veto (see selectMuons)
+        if(sel_fsr.extra){
             continue;
         }
 
@@ -592,17 +803,7 @@ void HmmAnalyzer::EventLoop() {
 
 
         for (int i = 0; i < nElectron; i++) {
-            if (!ifSync){
-                const float abs_eta_sc = fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
-                if (!(Electron_pt[i] > 10.0 &&
-                      fabs(Electron_eta[i]) < 2.5 &&
-                      Electron_miniPFRelIso_all[i] < 0.4 &&
-                      Electron_mvaIso_WP80[i] &&
-                      (abs_eta_sc < 1.4442 || abs_eta_sc > 1.566))) {
-                    continue;
-                }
-            }
-            else if((fabs(Electron_eta[i]) > 2.5 || Electron_pt[i] < 20.0 || !Electron_mvaIso_WP90[i])) {
+            if (!isVetoElectron(i)) {
                 continue;
             }
             // t_El_genPartIdx->push_back(Electron_genPartIdx[i]);
@@ -643,34 +844,12 @@ void HmmAnalyzer::EventLoop() {
 
         h_nNoExtraElectron->Fill(0.5);
     
-        // Trigger matching uses the bare corrected muon pT (the trigger fires on the muon track)
-        bool trig_match_mu1 = false;
-        bool trig_match_mu2 = false;
-        for (int trigger_index = 0; trigger_index < nTrigObj; trigger_index++) {
-            const ULong64_t filter_bits = triggerObjectFilterBits(trigger_index);
-            if (TrigObj_id[trigger_index] != 13 || !(filter_bits & 8))
-                continue;
-            float dR_TrigObj;
-            if (!trig_match_mu1){
-                dR_TrigObj =
-                    DeltaR(Muon_eta[index_mu1], Muon_phi[index_mu1],
-                           TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (dR_TrigObj < 0.1 && mu_pt_corr[index_mu1] > muon_pt_cut.at(yearst)) {
-                    t_index_trigm_mu = 1;
-                    trig_match_mu1 = true;
-                }
-            }
-            if (!trig_match_mu2){
-                dR_TrigObj =
-                    DeltaR(Muon_eta[index_mu2], Muon_phi[index_mu2],
-                           TrigObj_eta[trigger_index], TrigObj_phi[trigger_index]);
-                if (mu_pt_corr[index_mu2] > muon_pt_cut.at(yearst) && dR_TrigObj < 0.1) {
-                    t_index_trigm_mu = 2;
-                    trig_match_mu2 = true;
-                }
-            }
-        } // end of triger match, end of loop over trigger objects
-        trig_match= trig_match_mu1 || trig_match_mu2;
+        const TrigMatch tm_fsr = trigMatch(index_mu1, index_mu2);
+        const bool trig_match_mu1 = tm_fsr.mu1;
+        const bool trig_match_mu2 = tm_fsr.mu2;
+        if (tm_fsr.mu1 || tm_fsr.mu2)
+            t_index_trigm_mu = tm_fsr.index;
+        trig_match = trig_match_mu1 || trig_match_mu2;
 
         //std::cout << "Checking trig match" << std::endl; 
         if (!trig_match) {
@@ -872,19 +1051,11 @@ void HmmAnalyzer::EventLoop() {
             t_mu2_fsrPhoton_dR = fsr_dR[mu2_fsr_idx];
         }
 
-        // pfRelIso04_all with the chosen FSR photon removed if it is inside the isolation cone. Approximate:
-        // [TODO] Stored only, not used in the selection yet (isolation is still on the bare pfRelIso04_all)
-        auto isoFsr = [&](int nano_mu_idx, int photon_idx) {
-            const float iso = Muon_pfRelIso04_all[nano_mu_idx];
-            if (photon_idx < 0 || Muon_pt[nano_mu_idx] <= 0)
-                return iso;
-            const float dR = fsr_dR[photon_idx];
-            if (dR <= FSR_MUON_ISO_VETO_DR || dR >= FSR_MUON_ISO_CONE_DR)
-                return iso;
-            return std::max(0.f, iso - FsrPhoton_pt[photon_idx] / Muon_pt[nano_mu_idx]);
-        };
-        t_mu1_pfRelIso04_all_FSR = isoFsr(index_mu1, mu1_fsr_idx);
-        t_mu2_pfRelIso04_all_FSR = isoFsr(index_mu2, mu2_fsr_idx);
+        // FSR-subtracted isolation (definition at mu_iso_fsr); this is what the selection cuts on outside sync mode
+        t_mu1_pfRelIso04_all_FSR = mu_iso_fsr[index_mu1];
+        t_mu2_pfRelIso04_all_FSR = mu_iso_fsr[index_mu2];
+        t_mu1_pfRelIso04_all = Muon_pfRelIso04_all[index_mu1];
+        t_mu2_pfRelIso04_all = Muon_pfRelIso04_all[index_mu2];
 
         //std::cout << "looking at diMuon mass" << std::endl;
         // Mass window on the FSR-dressed dimuon mass (sync mode keeps the NanoAOD mass)

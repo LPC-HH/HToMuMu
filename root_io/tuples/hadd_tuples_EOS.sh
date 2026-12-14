@@ -14,8 +14,8 @@
 # Merging goes through merge_large_tree.C (not plain hadd) so trees > 100 GB are not
 # split into <name>_1.root.
 
-ANALYZER_VERSION="v2.8"
-TUPLES_VERSION="v2.8.0"
+ANALYZER_VERSION="v2.9"
+TUPLES_VERSION="v2.9.0"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRATCH_DIR="/uscmst1b_scratch/lpc1/3DayLifetime/$USER/hadd_tuples_${TUPLES_VERSION}"

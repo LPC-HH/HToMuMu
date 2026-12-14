@@ -5,6 +5,10 @@
   3. dy          : Z radiative tail and overcorrection on DY MC (truth: gen_mll, removes the Z lineshape)
   4. photons     : chosen-photon properties; DY MC vs data in the Z control region (data blinded to m < 110 GeV
                    for both the nominal and FSR mass, enforced in utils.fsr_validation.load)
+  5. isolation   : FSR-subtracted vs bare muon isolation (pfRelIso04_all), and how the isolation recalculation
+                   changes the selection yield (per-event pass_bareIso flag + the analyzer-stage h_isoFSRvsBare
+                   counter, which also sees the events lost to the recalculation). Needs tuples made since the
+                   FSR-isolation selection; skipped otherwise.
 
 Usage (from any directory):
   python3 plot_fsr_validation.py --era 2024                      # all hadded tuples present for the era
@@ -365,6 +369,172 @@ def _with_unit_weights(data):
 
 
 # --------------------------------------------------------------------------------------------------------- #
+# 5. FSR-subtracted vs bare muon isolation, and the selection yield change
+# --------------------------------------------------------------------------------------------------------- #
+ISO_EDGES = np.linspace(0, 0.5, 51)
+ISO_CUTS = (fv.ISO_CUT_TIGHT, fv.ISO_CUT_LOOSE)
+SAMPLE_STYLES = {"ggH": dict(color="#e42536"), "VBF": dict(color="#f89c20"), "DY": dict(color="#3f90da"),
+                 "Data": dict(color="black")}
+YIELD_REGIONS = {  # (FSR mass window, applies to)
+    "ggH": [("115-135 GeV", (115.0, 135.0))],
+    "VBF": [("115-135 GeV", (115.0, 135.0))],
+    "DY": [("Z peak 81-101 GeV", (81.0, 101.0))],
+    "Data": [("Z peak 81-101 GeV", (81.0, 101.0))],
+}
+
+
+def iso_muons(ev, mus=("mu1", "mu2"), in_cone_only=True):
+    """Pool mu1/mu2 isolations. Returns dict of arrays: bare, fsr, w, photon pT ratio, dR, in_cone."""
+    w = fv.weights(ev)
+    cols = {k: [] for k in ("bare", "fsr", "w", "ratio", "dR", "in_cone")}
+    for mu in mus:
+        cone = fv.iso_photon_in_cone(ev, mu)
+        sel = cone if in_cone_only else np.ones(len(ev), dtype=bool)
+        cols["bare"].append(fv.np_(ev, f"{mu}_RelIso04")[sel])
+        cols["fsr"].append(fv.np_(ev, f"{mu}_RelIso04_FSR")[sel])
+        cols["w"].append(w[sel])
+        cols["ratio"].append((fv.np_(ev, f"{mu}_fsrPhoton_pt") / fv.np_(ev, f"{mu}_bsConstrainedPt_noFSR"))[sel])
+        cols["dR"].append(fv.np_(ev, f"{mu}_fsrPhoton_dR")[sel])
+        cols["in_cone"].append(cone[sel])
+    return {k: np.concatenate(v) for k, v in cols.items()}
+
+
+MU_LABELS = {"mu1": r"$\mu_1$", "mu2": r"$\mu_2$", "both": r"$\mu_1,\mu_2$"}
+
+
+def iso_distributions(name, ev, era, out):
+    is_data = name == "Data"
+    title_cr = " (Z CR)" if is_data else ""
+    bare_style = dict(color=fv.NOMINAL_STYLE["color"], label="bare pfRelIso04")
+    fsr_style = dict(color=fv.FSR_STYLE["color"], label="FSR-subtracted")
+    for mus, tag in ((("mu1",), "mu1"), (("mu2",), "mu2"), (("mu1", "mu2"), "both")):
+        for in_cone, ctag, ctitle in ((True, "photonInCone", "muons with a photon in the iso cone"),
+                                      (False, "all", "all selected muons")):
+            m = iso_muons(ev, mus, in_cone_only=in_cone)
+            if len(m["w"]) == 0:
+                continue
+            fv.overlay([(m["bare"], m["w"], bare_style, False), (m["fsr"], m["w"], fsr_style, False)], ISO_EDGES,
+                       MU_LABELS[tag] + " relative isolation", out,
+                       f"iso_{name}_{tag}_{ctag}", era, title=f"{name}{title_cr}: {ctitle}", density=False,
+                       is_data=is_data, ratio_label="FSR / bare", logy=True, vlines=ISO_CUTS)
+    m = iso_muons(ev)
+    if len(m["w"]) == 0:
+        return
+    lines = [("x", c) for c in ISO_CUTS] + [("y", c) for c in ISO_CUTS]
+    fv.hist2d(m["bare"], m["fsr"], m["w"], ISO_EDGES, ISO_EDGES, "bare relative isolation",
+              "FSR-subtracted relative isolation", out, f"iso_fsr_vs_bare_{name}", era, lines=lines,
+              is_data=is_data, logz=True)
+    delta = m["bare"] - m["fsr"]
+    fv.hist2d(m["ratio"], delta, m["w"], np.linspace(0, 0.4, 41), np.linspace(0, 0.5, 51),
+              r"$p_T^\gamma / p_T^\mu$", r"$\Delta I_{rel}$ = bare $-$ FSR-subtracted", out,
+              f"iso_delta_vs_ptratio_{name}", era, is_data=is_data, logz=True)
+    fv.hist2d(m["dR"], delta, m["w"], np.linspace(0, 0.4, 41), np.linspace(0, 0.5, 51),
+              r"$\Delta R(\mu,\gamma)$", r"$\Delta I_{rel}$ = bare $-$ FSR-subtracted", out,
+              f"iso_delta_vs_dR_{name}", era, is_data=is_data, logz=True)
+
+
+def iso_migration_rows(name, ev):
+    """Per-muon migrations across the isolation cuts (muons with a photon in the cone)."""
+    m = iso_muons(ev)
+    w_all = iso_muons(ev, in_cone_only=False)["w"]
+    rows = [{"sample": name, "quantity": "fraction of mu1/mu2 with a photon in the iso cone",
+             "value": len(m["w"]) and float(np.sum(m["w"]) / np.sum(w_all))}]
+    for cut in ISO_CUTS:
+        rows.append({"sample": name, "quantity": f"in-cone muons: bare >= {cut}, FSR-subtracted < {cut} (fraction)",
+                     "value": fv.wfraction((m["bare"] >= cut) & (m["fsr"] < cut), m["w"])})
+    rows.append({"sample": name, "quantity": "in-cone muons: FSR-subtracted > bare (denominator effect, fraction)",
+                 "value": fv.wfraction(m["fsr"] > m["bare"] + 1e-6, m["w"])})
+    rows.append({"sample": name, "quantity": "in-cone muons: FSR-subtracted iso clipped to 0 (fraction)",
+                 "value": fv.wfraction(m["fsr"] <= 0, m["w"])})
+    return rows
+
+
+def iso_yield_rows(name, ev):
+    """Selected (FSR-isolation) events that the bare isolation would also select, per region."""
+    w = fv.weights(ev)
+    gained = ~ak.to_numpy(ev["pass_bareIso"]).astype(bool)
+    diff_pair = ak.to_numpy(ev["pass_bareIso"]).astype(bool) & ~ak.to_numpy(ev["bareIso_samePair"]).astype(bool)
+    m_fsr = fv.np_(ev, M_FSR)
+    regions = [("all", np.ones(len(ev), dtype=bool))]
+    regions += [(label, (m_fsr > lo) & (m_fsr < hi)) for label, (lo, hi) in YIELD_REGIONS.get(name, [])]
+    regions += [("ggH category", fv.np_(ev, "is_ggH_category") > 0),
+                ("VBF category", fv.np_(ev, "is_VBF_category") > 0)]
+    rows = []
+    for label, mask in regions:
+        n = float(np.sum(w[mask]))
+        n_gain = float(np.sum(w[mask & gained]))
+        rows.append({
+            "sample": name, "stage": "ctuple (all CreateTuple cuts)", "region": label, "n_raw": int(np.sum(mask)),
+            "yield_FSR_iso": n, "gained (fail bare iso)": n_gain,
+            "gained / bare-iso yield": n_gain / (n - n_gain) if n - n_gain > 0 else np.nan,
+            "same event, different pair (fraction)": fv.wfraction(diff_pair[mask], w[mask]),
+        })
+    return rows
+
+
+def iso_counter_rows(name, counter):
+    both, fsr_only, bare_only = counter["both"], counter["fsr_only"], counter["bare_only"]
+    n_bare, n_fsr = both + bare_only, both + fsr_only
+    if n_bare <= 0:
+        return []
+    err = lambda k: np.sqrt(counter[f"{k}_var"]) / n_bare  # noqa: E731 (bin error relative to the bare yield)
+    return [{
+        "sample": name, "stage": "analyzer (muon sel. + vetoes + trigger match + mass window)",
+        "region": "all" + (" (data: 120-130 GeV excluded)" if name == "Data" else ""),
+        "yield_FSR_iso": n_fsr, "yield_bare_iso": n_bare,
+        "gained / bare-iso yield": fsr_only / n_bare, "gained err": err("fsr_only"),
+        "lost / bare-iso yield": bare_only / n_bare, "lost err": err("bare_only"),
+        "net change": (n_fsr - n_bare) / n_bare,
+    }]
+
+
+def isolation_study(samples, files, era, outdir):
+    """5. FSR-subtracted vs bare isolation. files: sample -> list of ctuple paths (for the yield counter)."""
+    out = os.path.join(outdir, "isolation") + "/"
+    usable = {n: ev for n, ev in samples.items() if fv.has_iso(ev)}
+    for n in samples:
+        if n not in usable:
+            print(f"isolation study: skipping {n} (no FSR-vs-bare isolation branches; needs new tuples)")
+    if not usable:
+        return [], []
+    migration, yields = [], []
+    for name, ev in usable.items():
+        iso_distributions(name, ev, era, out)
+        migration += iso_migration_rows(name, ev)
+        yields += iso_yield_rows(name, ev)
+        counter = fv.load_iso_counter(files[name])
+        if counter is None:
+            print(f"isolation study: {name} has no {fv.ISO_COUNTER} counter (lost events unknown)")
+        else:
+            yields += iso_counter_rows(name, counter)
+
+    # Data vs DY MC in the Z CR (same m < 110 GeV cut on both masses as the data)
+    if "DY" in usable and "Data" in usable:
+        dy = usable["DY"]
+        dy = dy[(fv.np_(dy, M_NOM) < fv.DATA_MAX_MASS) & (fv.np_(dy, M_FSR) < fv.DATA_MAX_MASS)]
+        data = usable["Data"]
+        for kind, label in (("fsr", "FSR-subtracted"), ("bare", "bare")):
+            md, mm = iso_muons(data), iso_muons(dy)
+            fv.overlay([(mm[kind], mm["w"], dict(color="#3f90da", label="DY MC"), False),
+                        (md[kind], np.ones(len(md[kind])), dict(color="black", label="Data"), True)],
+                       ISO_EDGES, f"{label} relative isolation", out, f"iso_data_vs_MC_{kind}_photonInCone", era,
+                       title="Z CR, muons with a photon in the iso cone", is_data=True, ratio_label="Data / MC",
+                       logy=True, vlines=ISO_CUTS)
+    # Sample comparison of the isolation change for in-cone muons
+    series = []
+    for name, ev in usable.items():
+        m = iso_muons(ev)
+        if len(m["w"]):
+            series.append((m["bare"] - m["fsr"], m["w"], dict(label=name, **SAMPLE_STYLES.get(name, {})),
+                           name == "Data"))
+    if series:
+        fv.overlay(series, np.linspace(0, 0.5, 51), r"$\Delta I_{rel}$ = bare $-$ FSR-subtracted", out,
+                   "iso_delta_samples", era, title="muons with a photon in the iso cone",
+                   is_data="Data" in usable, ratio_label=f"/ {series[0][2]['label']}", logy=True)
+    return migration, yields
+
+
+# --------------------------------------------------------------------------------------------------------- #
 def write_table(rows, path_stem):
     if not rows:
         return
@@ -384,7 +554,7 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     print(f"Output directory: {outdir}")
     overrides = {"ggH": args.ggh, "VBF": args.vbf, "DY": args.dy, "Data": args.data}
-    samples = {}
+    samples, sample_files = {}, {}
     for name in args.samples:
         is_data = name == "Data"
         patterns = overrides[name]
@@ -399,6 +569,7 @@ def main():
             if name != "Data" and any(fv.looks_like_data(f) for f in files):
                 raise ValueError(f"--{name.lower()} got a data-like file name; data must go through --data")
             samples[name] = fv.load(files, is_data=is_data, max_events=args.max_events)
+            sample_files[name] = files
             print(f"{name}: {len(samples[name])} events from {len(files)} file(s)")
 
     # 1. invariants (data included: these are implementation checks, and data is already blinded)
@@ -428,6 +599,9 @@ def main():
     write_table(resolution, os.path.join(summary_dir, "signal_resolution"))
     write_table(dy_rows, os.path.join(summary_dir, "dy_z_tail"))
     write_table(fractions + data_mc, os.path.join(summary_dir, "fsr_fractions_and_data_mc"))
+    iso_migration, iso_yields = isolation_study(samples, sample_files, args.era, outdir)
+    write_table(iso_migration, os.path.join(summary_dir, "isolation_migration"))
+    write_table(iso_yields, os.path.join(summary_dir, "isolation_yield_change"))
 
     print("\n=== Signal resolution (sigma_eff, GeV) ===")
     for r in resolution:
@@ -442,6 +616,17 @@ def main():
                   f"  peak {r['frac_peak_nominal']:.4f} -> {r['frac_peak_fsr']:.4f}"
                   f"  above {r['frac_above_peak_nominal']:.4f} -> {r['frac_above_peak_fsr']:.4f}"
                   f"  response sigma_eff {r['response_sigma_eff_nominal']:.4f} -> {r['response_sigma_eff_fsr']:.4f}")
+
+
+    if iso_yields:
+        print("\n=== Selection yield change from the FSR-subtracted isolation ===")
+        for r in iso_yields:
+            if "net change" in r:
+                print(f"{r['sample']:5s} analyzer stage: gained {100 * r['gained / bare-iso yield']:+.3f} %"
+                      f"  lost {100 * r['lost / bare-iso yield']:.3f} %  net {100 * r['net change']:+.3f} %")
+            else:
+                print(f"{r['sample']:5s} {r['region']:18s} gained {100 * r['gained / bare-iso yield']:+.3f} %"
+                      f"  different pair {100 * r['same event, different pair (fraction)']:.3f} %")
 
 
 if __name__ == "__main__":

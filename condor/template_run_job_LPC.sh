@@ -71,6 +71,9 @@ mkdir -p ${cmssw_version}/src/RazorCommon/bin/
 mkdir -p ${cmssw_version}/src/RazorCommon/python/
 cp muon_scalesmearing.json.gz ${DATA_FOLDER}/leptonSF/${year}/
 cp muon_Z.json.gz ${DATA_FOLDER}/leptonSF/${year}/
+# DY Z pT reweighting inputs (lib/ZptReweight.h)
+mkdir -p ${DATA_FOLDER}/theory/
+cp qt_norm_reweight_ZR.json qt_norm_reweight_SB.json ${DATA_FOLDER}/theory/
 
 cp FWLiteGoodLumi ${cmssw_version}/src/RazorCommon/bin/
 cp Cert* ${cmssw_version}/src/RazorCommon/data/
@@ -102,6 +105,7 @@ cp data/jetCorrections/JvmConfig.json ${DATA_FOLDER}/jetCorrections
 
 cp data/leptonSF/${year}/muon_scalesmearing.json.gz ${DATA_FOLDER}/leptonSF/${year}/
 cp data/leptonSF/${year}/muon_Z.json.gz ${DATA_FOLDER}/leptonSF/${year}/
+cp data/theory/qt_norm_reweight_*.json ${DATA_FOLDER}/theory/
 cp data/pileup/*.root ${DATA_FOLDER}/pileup/
 
 ###########################
@@ -271,7 +275,12 @@ fi
 ################################################################
 # Copy output file to /eos space -- define in submitter code
 ################################################################
-eos_output_dir="/store/group/lpchmumu/${output_Directory%/}"
+# output_Directory is the full /store/... path (group or user area, chosen by EOS_OUTPUT_AREA in the job creator)
+case "${output_Directory}" in
+    /store/*) ;;
+    *) fail_job 36 "Output directory must be a full /store/... path, got: ${output_Directory}." ;;
+esac
+eos_output_dir="${output_Directory%/}"
 eos_output_url="root://cmseos.fnal.gov/${eos_output_dir}/${output_file}"
 xrdfs root://cmseos.fnal.gov mkdir -p "$eos_output_dir" ||
     fail_job 36 "Could not create EOS directory: ${eos_output_dir}."
