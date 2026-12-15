@@ -22,7 +22,13 @@ from the pre-selection sums per region (h_sumOfgenWeight_zptRegion[_rw]) of the 
 One factor per region, common to all DY samples of the era, so the reweighting keeps the cross section of each mass
 region but still moves events between the parton multiplicities (a per-sample renormalization would undo that).
 
-Usage: python3 compute_DY_stitching.py [era|all] [--insitu] [--coverage] [--dry-run]
+--inclusive (sync round 2, 2024/2025 only): the inclusive DYto2Mu-2Jets_MLL-50 sample (I, all parton multiplicities)
+replaces the J_p. I plays the role of the J_p everywhere: it alone fills the outside-W cell (fraction 1), covers the
+cells 1..6 inside W, sets the normalisation of U (sigma_U matched to I in W) and the Z pT renormalization. The U and F
+SumGenWeight.root files get the inclusive-scheme fractions, so do not hadd the J_p of the same analyzer campaign with
+them (run the sync as its own analyzer version).
+
+Usage: python3 compute_DY_stitching.py [era|all] [--inclusive] [--insitu] [--coverage] [--dry-run]
 """
 import glob
 import os
@@ -62,12 +68,21 @@ args = [a for a in sys.argv[1:] if not a.startswith("--")]
 use_insitu = "--insitu" in sys.argv
 check_coverage = "--coverage" in sys.argv
 dry_run = "--dry-run" in sys.argv
+inclusive = "--inclusive" in sys.argv
 N_COVERAGE_FILES = 15
 era_arg = args[0] if args else "all"
 if era_arg != "all" and era_arg not in ALL_ERAS:
     print(f"Invalid era '{era_arg}'. Allowed: all, " + ", ".join(ALL_ERAS))
     exit(1)
 eras = ALL_ERAS if era_arg == "all" else [era_arg]
+INCLUSIVE_ERAS = ["2024", "2025"]  # the inclusive sample is the mumu-only DYto2Mu-2Jets_MLL-50
+INCLUSIVE_BASE = "DYto2Mu-2Jets_MLL-50"
+if inclusive:
+    eras = [era for era in eras if era in INCLUSIVE_ERAS]
+    if not eras:
+        print("--inclusive needs era 2024, 2025 or all")
+        exit(1)
+    print("Inclusive scheme: " + INCLUSIVE_BASE + " + 105to160 + VBFFilter (no 0J/1J/2J)")
 
 user = os.getenv('LOGNAME')
 EOS_OUTPUT_AREA = "group"
@@ -193,7 +208,18 @@ for era in eras:
 
     # 2022-2023 have the jet-binned samples only as DYto2L (ee + mumu + tautau)
     prefix = "DYto2Mu-2Jets" if era in ["2024", "2025"] else "DYto2L-2Jets"
-    samples = {f"J{p}": read_sample(f"{prefix}_{p}J", campaign) for p in range(N_PARTON_BINS)}
+    if inclusive:
+        samples = {"I": read_sample(INCLUSIVE_BASE, campaign)}
+        incl_base = {"I": INCLUSIVE_BASE}
+        jet_binned = [f"{prefix}_{p}J" for p in range(N_PARTON_BINS) if read_sample(f"{prefix}_{p}J", campaign)]
+        if jet_binned:
+            print(f"[WARNING] {', '.join(jet_binned)} also in {EOS_PATH}: their stitch_frac (0J/1J/2J scheme) does not "
+                  "match the U/F fractions written here, do not hadd them with the inclusive-scheme DY")
+    else:
+        samples = {f"J{p}": read_sample(f"{prefix}_{p}J", campaign) for p in range(N_PARTON_BINS)}
+        incl_base = {f"J{p}": f"{prefix}_{p}J" for p in range(N_PARTON_BINS)}
+    # The samples that cover all of DY (outside W too): the J_p, or I with --inclusive
+    incl_names = list(incl_base)
     samples["U"] = read_sample("DYto2Mu-2Jets_105to160", campaign)
     samples["F"] = read_sample("DYto2Mu-2Jets_105to160_VBFFilter", campaign)
     missing = [name for name, sums in samples.items() if sums is None]
@@ -202,22 +228,19 @@ for era in eras:
         continue
 
     # ---- Cross sections ----
-    sigma = {}
-    for p in range(N_PARTON_BINS):
-        sigma[f"J{p}"] = cross_sections[f"{prefix}_{p}J"]
-    sigma_W_J = sum(sigma[f"J{p}"] * samples[f"J{p}"]["cells"][WINDOW_CELLS].sum() / samples[f"J{p}"]["total"]
-                    for p in range(N_PARTON_BINS))
+    sigma = {n: cross_sections[incl_base[n]] for n in incl_names}
+    sigma_W_J = sum(sigma[n] * samples[n]["cells"][WINDOW_CELLS].sum() / samples[n]["total"] for n in incl_names)
     U, F = samples["U"], samples["F"]
     U_frac_W = U["cells"][WINDOW_CELLS].sum() / U["total"]
     sigma["U"] = sigma_W_J / U_frac_W
-    print(f"J: sigma in W = {sigma_W_J:.4f} pb (McM sigma of the 105to160 sample: "
+    print(f"{'+'.join(incl_names)}: sigma in W = {sigma_W_J:.4f} pb (McM sigma of the 105to160 sample: "
           f"{cross_sections['DYto2Mu-2Jets_105to160']} pb, ratio {sigma_W_J / cross_sections['DYto2Mu-2Jets_105to160']:.4f})")
     # sigma_U is matched to J, so a wrong J cross section (e.g. the DYto2L value for the mumu-only DYto2Mu
     # samples, 3x too large) would silently rescale all of DY: compare with the independent McM value of U
     ratio_McM = sigma_W_J / cross_sections['DYto2Mu-2Jets_105to160']
     if not 0.9 < ratio_McM < 1.1:
-        print(f"[WARNING] sigma in W from the jet-binned samples is {ratio_McM:.3f} x the McM sigma of the 105to160 "
-              f"sample: check the {prefix}_<p>J cross sections in lib/Run3Constants.h (mumu-only vs ll)")
+        print(f"[WARNING] sigma in W from {'+'.join(incl_names)} is {ratio_McM:.3f} x the McM sigma of the 105to160 "
+              f"sample: check the {', '.join(incl_base.values())} cross sections in lib/Run3Constants.h (mumu-only vs ll)")
     print(f"U: fraction of sum(genWeight) in W: {U_frac_W:.5f} (should be 1)")
     if abs(U_frac_W - 1) > 0.01:
         print("[WARNING] U is not contained in W: check the LHE info (t_LHE_mll) of the U sample")
@@ -241,7 +264,10 @@ for era in eras:
     print("sigma [pb]: " + ", ".join(f"{name} {value:.4f}" for name, value in sigma.items()))
 
     # ---- Coverage and fractions ----
-    covers = {f"J{p}": [cell(p, 0), cell(p, 1)] for p in range(N_PARTON_BINS)}
+    if inclusive:
+        covers = {"I": [cell(p, R) for p in range(N_PARTON_BINS) for R in (0, 1)]}
+    else:
+        covers = {f"J{p}": [cell(p, 0), cell(p, 1)] for p in range(N_PARTON_BINS)}
     covers["U"] = WINDOW_CELLS
     covers["F"] = [cell(p, 1) for p in range(N_PARTON_BINS)]
 
@@ -257,15 +283,15 @@ for era in eras:
     for name in samples:
         frac[name] = np.divide(leff[name], total_leff, out=np.zeros(N_CELLS), where=total_leff > 0)
     # Outside W only J_p (disjoint): weight 1. U/F events outside W cannot exist (generator cut) and are dropped.
-    for p in range(N_PARTON_BINS):
-        frac[f"J{p}"][CELL_OUTSIDE] = 1.0
+    for n in incl_names:
+        frac[n][CELL_OUTSIDE] = 1.0
     frac["U"][CELL_UNKNOWN] = 1.0
 
     names = list(samples)
-    print(f"\n{'cell':<16}{'sigma(J) pb':>12}{'sigma(U) pb':>12}{'sigma(F) pb':>12}"
+    print(f"\n{'cell':<16}{'sigma(' + ('I' if inclusive else 'J') + ') pb':>12}{'sigma(U) pb':>12}{'sigma(F) pb':>12}"
           + "".join(f"{'Leff ' + n:>11}" for n in names) + "".join(f"{'f ' + n:>8}" for n in names))
     for c in range(N_CELLS):
-        sigma_J = sum(sigma_cell[f"J{p}"][c] for p in range(N_PARTON_BINS))
+        sigma_J = sum(sigma_cell[n][c] for n in incl_names)
         print(f"{cell_label(c):<16}{sigma_J:12.4f}{sigma_cell['U'][c]:12.4f}{sigma_cell['F'][c]:12.4f}"
               + "".join(f"{leff[n][c] / 1000:11.1f}" for n in names) + "".join(f"{frac[n][c]:8.4f}" for n in names))
     print("(Leff in fb^-1; inside W the sigma columns must agree within the MC statistics)")
@@ -282,7 +308,7 @@ for era in eras:
                 print(f"  {name:<3}" + "".join(f"{x:8.3f}" for x in per_cell / per_cell.sum()))
 
     # ---- Z pT reweighting: one renormalization per region for the inclusive DY (the J_p) ----
-    J_names = [f"J{p}" for p in range(N_PARTON_BINS)]
+    J_names = incl_names
     zpt_norm = None
     has_zpt = {n: samples[n]["zpt"] is not None and samples[n]["zpt_rw"] is not None for n in samples}
     if any(has_zpt.values()) and not all(has_zpt.values()):
