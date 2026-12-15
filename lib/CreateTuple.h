@@ -834,12 +834,12 @@ void CreateTuple::setBranchesAddressesOutput() {
                         "delta_eta_diJet/F");
     tree_output->Branch("delta_phi_diJet", &delta_phi_diJet,
                         "delta_phi_diJet/F");
+    tree_output->Branch("diJet_pt", &diJet_pt);
+    tree_output->Branch("diJet_eta", &diJet_eta);
     //sync
     if(ifSync){
         tree_output->Branch("diJet_mass_nanoAOD", &diJet_mass_nanoAOD);
-        tree_output->Branch("diJet_pt", &diJet_pt);
         tree_output->Branch("diJet_pt_nanoAOD", &diJet_pt_nanoAOD);
-        tree_output->Branch("diJet_eta", &diJet_eta);
         tree_output->Branch("diJet_phi", &diJet_phi);
     }
     tree_output->Branch("z_zeppenfeld", &z_zeppenfeld, "z_zeppenfeld/F");

@@ -93,6 +93,7 @@ list_datasets = [
 include_Z = "F"
 include_H = "T"
 ifSync = "F"
+ifVetoJet = "T"  # jet veto map. T: drop the jets in the veto regions; F: veto the whole event
 
 
 run_muon_sys = [
@@ -147,6 +148,7 @@ for systematic in run_muon_sys:
 
 
     print("Muon pT systematic " + muon_pt_syst)
+    print("Jet veto map: " + ("veto jets" if ifVetoJet == "T" else "veto events"))
     # Create directory for condor jobs
     for dataset_name in list_datasets:
         match_pattern = [True for pattern in skip_pattern if pattern in dataset_name]
@@ -377,6 +379,8 @@ for systematic in run_muon_sys:
             + muon_pt_syst
             + " "
             + ifSync
+            + " "
+            + ifVetoJet
         )
         jobfile_JDL.write("Arguments = " + args + "\n")
 

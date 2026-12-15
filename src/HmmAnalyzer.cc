@@ -47,10 +47,10 @@ constexpr float FSR_MUON_ISO_VETO_DR = 0.01;
 
 int main(int argc, char *argv[]) {
 
-    if (argc != 10) {
-        std::cerr << "Please give 9 arguments: runList outputFileName dataset "
+    if (argc != 10 && argc != 11) {
+        std::cerr << "Please give 9 or 10 arguments: runList outputFileName dataset "
           << "dataType(T/F) year include_Z(T/F) include_H(T/F) "
-          << "muon_pt_syst" << " ifSync(T/F)" << std::endl;
+          << "muon_pt_syst" << " ifSync(T/F)" << " [ifVetoJet(T/F), default F]" << std::endl;
         return -1;
     }
     const char *inputFileList = argv[1];
@@ -63,11 +63,13 @@ int main(int argc, char *argv[]) {
     const bool include_H = *argv[7] == 'T';
     const std::string muon_pt_syst = NormalizeMuonPtSyst(argv[8]);
     const bool ifSync = *argv[9] == 'T';
+    // Jet veto map: T removes the jets in the veto regions, F (default) vetoes the whole event
+    const bool ifVetoJet = argc == 11 && *argv[10] == 'T';
 
     //std::cout << year_num.Data() << std::endl;
 
     HmmAnalyzer Hmm(inputFileList, outFileName, data, is_data_input, year_num,
-                    include_Z, include_H, ifSync);
+                    include_Z, include_H, ifSync, ifVetoJet);
     Hmm.muon_pt_syst = muon_pt_syst;
     Hmm.apply_muon_pt_syst_to_signal =
         !is_data_input && muon_pt_syst != "nominal";
@@ -83,6 +85,7 @@ int main(int argc, char *argv[]) {
     std::cout << "  Apply muon pT systematic? "
               << Hmm.apply_muon_pt_syst_to_signal << std::endl;
     std::cout << "  Synchronizing? " << ifSync << std::endl;
+    std::cout << "  Jet veto map: " << (ifVetoJet ? "veto jets" : "veto events") << std::endl;
 
     Hmm.EventLoop();
 
@@ -1093,6 +1096,11 @@ void HmmAnalyzer::EventLoop() {
             }
         }
 
+        // Data blinding 
+        if (is_data && t_diMuon_bsConstrainedMass >= 120.0 && t_diMuon_bsConstrainedMass <= 130.0) {
+            continue;
+        }
+
         h_nInMassRegion->Fill(0.5);
 
         t_nSoftActivityJet = nSoftActivityJet;
@@ -1335,8 +1343,9 @@ void HmmAnalyzer::EventLoop() {
             if (passesJetIdTightLepVeto(j) &&
                 jvm_checker.checkJetInVetoRegion(Jet_eta[j], Jet_phi[j], corrected_jet_pt,
                     Jet_jetId[j], Jet_chEmEF[j], Jet_neEmEF[j])) {
-
-                veto_event_jvm = true;
+                if (ifVetoJet)
+                    continue;  // drop this jet only: not in t_Jet_*, the b-tag counts or the VBF pair
+                veto_event_jvm = true;  // ifVetoJet = F: veto the whole event
                 break;
             }
 

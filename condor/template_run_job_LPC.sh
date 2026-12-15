@@ -22,6 +22,7 @@ file_type="data"
 if [ "$is_data" == "F" ]; then file_type="mc"; fi
 muon_pt_syst=${9:-nominal}
 ifSync=${10}
+ifVetoJet=${11:-F}  # T: drop jets in the jet veto map; F: veto the whole event
 
 ###############################
 # Define exec and setup cmssw
@@ -236,8 +237,8 @@ fail_job() {
 }
 
 echo "Executing Analysis executable:"
-echo "./${executable} tmp_input_list.txt ${output_name}_${job_number}.root ${file_type} ${is_data} ${year} ${ifZ} ${ifH} ${muon_pt_syst} ${ifSync}"
-./"${executable}" tmp_input_list.txt "$output_file" ${file_type} ${is_data} ${year} ${ifZ} ${ifH} ${muon_pt_syst} ${ifSync} ||
+echo "./${executable} tmp_input_list.txt ${output_name}_${job_number}.root ${file_type} ${is_data} ${year} ${ifZ} ${ifH} ${muon_pt_syst} ${ifSync} ${ifVetoJet}"
+./"${executable}" tmp_input_list.txt "$output_file" ${file_type} ${is_data} ${year} ${ifZ} ${ifH} ${muon_pt_syst} ${ifSync} ${ifVetoJet} ||
     fail_job 30 "HmmAnalyzer failed for job ${job_number}."
 [[ -s "$output_file" ]] ||
     fail_job 31 "HmmAnalyzer output is missing or empty: ${output_file}."

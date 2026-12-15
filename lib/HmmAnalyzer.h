@@ -304,7 +304,7 @@ class HmmAnalyzer : public MainEvent {
                 const char *outFileName = "histo.root",
                 TString dataset = "data", bool is_data_input = false,
                 TString year_num = "2017",  bool include_Z_ = false, bool include_H_ = true,
-                bool ifSync_ = false);
+                bool ifSync_ = false, bool ifVetoJet_ = false);
     virtual ~HmmAnalyzer();
     // void Analyze(bool is_data, int option, string outputFileName, string
     // label);
@@ -340,6 +340,7 @@ class HmmAnalyzer : public MainEvent {
     std::string muon_pt_syst;
     bool apply_muon_pt_syst_to_signal;
     bool ifSync;
+    bool ifVetoJet; /**< T: drop jets in the jet veto map; F: veto the whole event */
     std::string yearst;
     std::map<std::string, float> muon_pt_cut;
     std::map<std::string, float> btagLoose_cut;
@@ -704,7 +705,7 @@ class HmmAnalyzer : public MainEvent {
 #ifdef HmmAnalyzer_cxx
 HmmAnalyzer::HmmAnalyzer(const TString &inputFileList, const char *outFileName,
                          TString dataset, bool is_data_input, TString year_num, 
-                         bool include_Z_, bool include_H_, bool ifSync_) {
+                         bool include_Z_, bool include_H_, bool ifSync_, bool ifVetoJet_) {
     // if parameter tree is not specified (or zero), connect the file
     // used to generate this class and read the Tree.
 
@@ -714,6 +715,7 @@ HmmAnalyzer::HmmAnalyzer(const TString &inputFileList, const char *outFileName,
     include_Z = include_Z_;
     include_H = include_H_;
     ifSync = ifSync_;
+    ifVetoJet = ifVetoJet_;
     muon_pt_syst = "nominal";
     apply_muon_pt_syst_to_signal = false;
     yearst = std::string(year.Data());

@@ -63,6 +63,29 @@ skip_pattern = [
 ]
 
 list_datasets = datasets_info.keys()
+
+# Sync round 2 (2024): Data + the MC of the other group's list. Comment out this block to run over everything.
+# DY = inclusive + 105to160 + VBFFilter (no 0J/1J/2J): run scripts/compute_DY_stitching.py 2024 --inclusive
+# between the analyzer and the tuple stage.
+SYNC_ROUND2_DATASETS = [
+    # Data 2024
+    "Muon0_2024C", "Muon0_2024D", "Muon0_2024E", "Muon0_2024F", "Muon0_2024G", "Muon0_2024H",
+    "Muon0_2024I_v1", "Muon0_2024I_v2",
+    "Muon1_2024C", "Muon1_2024D", "Muon1_2024E", "Muon1_2024F", "Muon1_2024G", "Muon1_2024H",
+    "Muon1_2024I_v1", "Muon1_2024I_v2",
+    # Signal: aMC@NLO ggH, powheg VBF
+    "GluGluH_amc_Summer24", "GluGluH_amc_Summer24_ext1",
+    "VBF_Summer24", "VBF_Summer24_ext1",
+    # DY aMC@NLO: inclusive MLL > 50, 105to160, 105to160 VBF-filtered
+    "DYto2Mu-2Jets_MLL-50_Summer24",
+    "DYto2Mu-2Jets_105to160_Summer24", "DYto2Mu-2Jets_105to160_Summer24_ext1",
+    "DYto2Mu-2Jets_105to160_VBFFilter_Summer24",
+    # EWK Z: madgraph-pythia8 (M2Mu 105to160, M2J 120)
+    "EWK_2Mu2J_pythia_Summer24", "EWK_2Mu2J_pythia_Summer24_ext1",
+    # TT
+    "TTto2L2Nu_Summer24", "TTtoLNu2Q_Summer24", "TTto4Q_Summer24",
+]
+#list_datasets = SYNC_ROUND2_DATASETS
 # # Use in case you want to run over a specific list of datasets!
 '''list_datasets = [
     "DYto2Mu-2Jets_0J_Summer24",
@@ -146,6 +169,7 @@ if test_run:
 include_Z = "F"
 include_H = "T"
 ifSync = "F"
+ifVetoJet = "T"  # jet veto map. T: drop the jets in the veto regions; F: veto the whole event
 muon_pt_syst = os.getenv("MUON_PT_SYST", "nominal")
 valid_muon_pt_systs = [
     "nominal",
@@ -172,6 +196,7 @@ cmsswReleaseVersion = CMSSW_BASE_DIR.split("/")[-1]
 print("Using CMSSW version " + cmsswReleaseVersion)
 print("Running analysis version " + v.ANALYZER_VERSION_NUMBER)
 print("Muon pT systematic " + muon_pt_syst)
+print("Jet veto map: " + ("veto jets" if ifVetoJet == "T" else "veto events"))
 print("Analyzer: " + "%s/bin/%s"%(Analyzer_DIR, analyzer))
 
 # Create script to send all of the jobs directly
@@ -306,7 +331,7 @@ for dataset_name in list_datasets:
 
     # Full /store/... path: template_run_job_LPC.sh writes the output there
     os.system("xrdfs root://cmseos.fnal.gov mkdir -p " + EOS_OUTPUT_DIR)
-    args = outputfile + " $(I) " + isData + " " + year + " " + EOS_OUTPUT_DIR + " " + cmsswReleaseVersion + " "  + include_Z + " " + include_H + " " + muon_pt_syst + " " + ifSync
+    args = outputfile + " $(I) " + isData + " " + year + " " + EOS_OUTPUT_DIR + " " + cmsswReleaseVersion + " "  + include_Z + " " + include_H + " " + muon_pt_syst + " " + ifSync + " " + ifVetoJet
     jobfile_JDL.write("Arguments = " + args + "\n")
 
     jobfile_JDL.write("Log = log/jobR$(I).$(Cluster).$(Process).log" + "\n")
