@@ -176,7 +176,7 @@ if __name__ == "__main__":
     RECATEGORIZE = args.recategorize
     data_type = args.data_type
     channel = args.channel
-    branching_ratio = 2.176e-4
+    branching_ratio = 2.16e-4  # lib/Run3Constants.h H_TO_MUMU_BRANCHING_RATIO
     use_bsConstrain = True
 
     # same order as the BDT_score directories (xgb_utils.scoring_paths): reCat, then the variant

@@ -152,7 +152,7 @@ YIELD_WINDOW = (122.5, 127.5)
 # The signal `weight` branch in the split trees has this divided back OUT
 # (scripts/split_tuples.py line 108, reweight=1), so physical signal yield
 # = sum(weight) * BR_HMM.
-BR_HMM = 2.176e-4
+BR_HMM = 2.16e-4
 
 # The split tuples correspond to the full 2022+2022EE+2023+2023BPix+2024+2025
 # dataset  ~ 281.7 fb^-1  (root_io/tuples/hadd_tuples.sh hadds all six eras;

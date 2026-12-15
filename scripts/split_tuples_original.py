@@ -148,7 +148,7 @@ if __name__ == "__main__":
 
     data_type = argv[1]
     channel = argv[2]
-    branching_ratio = 2.176e-4
+    branching_ratio = 2.16e-4  # lib/Run3Constants.h H_TO_MUMU_BRANCHING_RATIO
     use_bsConstrain = True
 
     if data_type not in ["data", "signal", "bkg"]:

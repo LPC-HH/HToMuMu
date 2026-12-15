@@ -4,7 +4,9 @@
 #include <TString.h>
 #include <map>
 
-constexpr float H_TO_MUMU_BRANCHING_RATIO = 2.176e-4;
+// H -> mumu branching ratio (YR / sync CSV, M125). Also hardcoded in scripts/split_tuples.py (branching_ratio)
+// and python/fits/fit_config.py (BR_HMM): change them together.
+constexpr float H_TO_MUMU_BRANCHING_RATIO = 2.16e-4;
 
 //// Luminosity in fb-1
 const std::map<TString, float> LUMINOSITY = {
@@ -80,9 +82,9 @@ const std::map<TString, float> CROSS_SECTION = {
     //       Signal       //
     //********************//
     // ggH and VBF use the branching fraction in the workbook's M125 expressions.
-    {"ggH", 51.72 * 0.000216},
-    {"GluGluH_amc", 51.72 * 0.000216},  // aMC@NLO ggH (sync round 2): same as ggH
-    {"VBF", 4.112 * 0.000216},
+    {"ggH", 51.72 * H_TO_MUMU_BRANCHING_RATIO},
+    {"GluGluH_amc", 51.72 * H_TO_MUMU_BRANCHING_RATIO},  // aMC@NLO ggH (sync round 2): same as ggH
+    {"VBF", 4.112 * H_TO_MUMU_BRANCHING_RATIO},
     {"ttH", 0.57 * H_TO_MUMU_BRANCHING_RATIO},
     {"WplusH", 0.8889 * H_TO_MUMU_BRANCHING_RATIO},
     {"WminusH", 0.5677 * H_TO_MUMU_BRANCHING_RATIO},
