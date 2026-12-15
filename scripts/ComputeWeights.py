@@ -65,6 +65,7 @@ skip_pattern = [
     "v13",
     "DY50to120",
     "DY120to200",
+    "MLL-50",  # inclusive aMC@NLO DY (sync round 2 only): no stitch_frac in the 0J/1J/2J scheme
 ]
 
 list_datasets = datasets_info.keys()
